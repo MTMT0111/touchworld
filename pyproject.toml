@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "touchworld"
+version = "0.2.0"
+description = "Embodied interactive world model and active haptic navigation system for visually impaired users."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.24.0",
+]
+
+[project.optional-dependencies]
+server = [
+    "scipy>=1.10.0",
+    "pyyaml>=6.0",
+    "fastapi>=0.110.0",
+    "uvicorn>=0.27.0",
+]
+dev = [
+    "pytest>=7.4.0",
+]
+
+[project.scripts]
+touchworld-gateway = "server.gateway.twin_ws_server:main"
+touchworld-benchmark = "tools.benchmark_and_replay:main"
+touchworld-glove-sim = "tools.virtual_glove:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

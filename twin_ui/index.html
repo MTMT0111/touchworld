@@ -1,0 +1,2008 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TouchWorld 触界 · 三维世界模型与主动触觉数字孪生联调台</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap');
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      background-color: #0b0f19;
+      color: #e2e8f0;
+      overflow-x: hidden;
+    }
+    .mono { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace; }
+    input[type="range"] {
+      accent-color: #38bdf8;
+    }
+    .panel-card {
+      background: linear-gradient(180deg, rgba(17, 24, 39, 0.95) 0%, rgba(15, 23, 42, 0.92) 100%);
+      border: 1px solid rgba(51, 65, 85, 0.75);
+      border-radius: 0.875rem;
+    }
+    .tab-active {
+      background-color: rgba(56, 189, 248, 0.16);
+      color: #38bdf8;
+      border-color: rgba(56, 189, 248, 0.55);
+    }
+    .scen-active {
+      background-color: rgba(14, 165, 233, 0.22);
+      border-color: #38bdf8;
+      color: #f0f9ff;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- 顶部全局导航栏 -->
+  <header class="border-b border-slate-800 bg-slate-950/90 sticky top-0 z-30 backdrop-blur">
+    <div class="max-w-7xl mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-sky-500/20 border border-sky-400/40 flex items-center justify-center text-sky-400 font-bold text-sm">
+          TW
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-sm sm:text-base font-bold text-white tracking-tight">TouchWorld 触界 · 数字孪生与联调工作台</h1>
+            <span id="badge-link-state" class="px-2 py-0.5 text-xs rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 mono">50Hz UDP 正常 · 34.0ms</span>
+            <button id="btn-gateway-toggle" type="button" class="px-2 py-0.5 text-xs rounded-full bg-slate-800 text-slate-300 border border-slate-700 hover:border-sky-400 transition mono">
+              后端: 浏览器离线核
+            </button>
+          </div>
+          <p class="text-xs text-slate-400 hidden sm:block">快慢双通路持久三维世界核 · 2×3 黄金线性马达阵列 · TrustGuard 9Hz 反幻觉守护</p>
+        </div>
+      </div>
+
+      <!-- 三大主功能视图切换 -->
+      <nav class="flex items-center gap-1.5" aria-label="主视图切换">
+        <button id="nav-twin" type="button" class="px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg border border-slate-700 transition tab-active">
+          三维孪生实测台
+        </button>
+        <button id="nav-calib" type="button" class="px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg border border-slate-800 text-slate-300 hover:bg-slate-800/70 transition">
+          30s 校准与配置
+        </button>
+        <button id="nav-hw" type="button" class="px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg border border-slate-800 text-slate-300 hover:bg-slate-800/70 transition">
+          硬件接线与路演台
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- 全局非阻塞通知条 -->
+  <div id="toast-bar" class="hidden fixed bottom-4 right-4 z-50 max-w-sm px-4 py-2.5 rounded-xl bg-slate-900 border border-sky-400/50 shadow-2xl text-xs sm:text-sm text-sky-100 flex items-center gap-2">
+    <span class="w-2 h-2 rounded-full bg-sky-400 animate-ping"></span>
+    <span id="toast-msg">状态已更新</span>
+  </div>
+
+  <!-- 主内容容器 -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-5 py-4 space-y-4">
+
+    <!-- ======================= 视图 1：三维世界模型与触觉孪生实测台 ======================= -->
+    <section id="view-twin" class="space-y-4">
+      <!-- 工况快捷切换与核心状态指标带 -->
+      <div class="panel-card p-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">标准验收工况：</span>
+          <button id="btn-scen-stairs" type="button" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-700 transition scen-active">
+            ① 楼宇入口：正前台阶 vs 右侧 9.5° 坡道
+          </button>
+          <button id="btn-scen-ped" type="button" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-700 text-slate-300 hover:bg-slate-800 transition">
+            ② 静默盲道 + 横穿行人 2.0s 碰撞锥
+          </button>
+          <button id="btn-scen-glass" type="button" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-700 text-slate-300 hover:bg-slate-800 transition">
+            ③ 无框透明玻璃门：9Hz 盲区否决 + 找把手
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="btn-audio-toggle" type="button" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-700 bg-slate-800/80 text-slate-200 hover:border-sky-400 transition flex items-center gap-1.5">
+            <span id="audio-dot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+            <span id="audio-label">开启 180Hz 谐振听觉监听</span>
+          </button>
+          <button id="btn-watchdog-test" type="button" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-rose-500/40 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20 transition">
+            注入 300ms 断连看门狗
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+        <!-- 左栏：Three.js 三维持久体素世界视窗 + 行走与手势控制 (7 列) -->
+        <div class="xl:col-span-7 space-y-3">
+          <div class="panel-card overflow-hidden relative">
+            <!-- 3D 视窗顶部浮层 HUD -->
+            <div class="absolute top-2.5 left-3 right-3 z-10 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span id="hud-mode-pill" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-sky-500/20 text-sky-300 border border-sky-400/40 backdrop-blur">
+                  模式：PROBE 停步主动摸地形
+                </span>
+                <span id="hud-memory-pill" class="px-2.5 py-1 rounded-md text-xs bg-slate-900/80 text-emerald-300 border border-slate-700 mono backdrop-blur">
+                  世界记忆保鲜：0.0s / 3.0s
+                </span>
+              </div>
+              <div id="hud-voice-bubble" class="hidden px-3 py-1 rounded-md text-xs font-semibold bg-amber-500/20 text-amber-200 border border-amber-400/50 backdrop-blur">
+                语音短复：“玻璃门，把手在右”
+              </div>
+            </div>
+
+            <!-- Three.js 渲染容器 (固定高度自适应宽度) -->
+            <div id="three-viewport" class="w-full h-80 sm:h-96 cursor-grab active:cursor-grabbing bg-slate-950"></div>
+
+            <!-- 图例底栏 -->
+            <div class="px-3 py-2 bg-slate-900/90 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+              <div class="flex flex-wrap items-center gap-3">
+                <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-emerald-500/70 inline-block"></i>静默净空盲道</span>
+                <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-cyan-400 inline-block"></i>连续缓坡(流水波)</span>
+                <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-rose-500 inline-block"></i>台阶/硬障碍(双顿挫)</span>
+                <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-amber-400 inline-block"></i>低置信盲区(9Hz微颤)</span>
+                <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-lime-400 inline-block"></i>0.5m面包屑</span>
+              </div>
+              <span class="mono text-slate-500">拖拽画面可旋转 3D 视角</span>
+            </div>
+          </div>
+
+          <!-- 手背 IMU 扫掠控制 + 行人移动与跨视角记忆开关 -->
+          <div class="panel-card p-3.5 space-y-3">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <!-- 手背 9 轴 IMU 姿态控制 -->
+              <div class="space-y-2">
+                <div class="flex items-center justify-between">
+                  <label for="slider-hand-yaw" class="text-xs font-semibold text-slate-200">手背 IMU 水平扫掠角 θ (左负右正)</label>
+                  <div class="flex items-center gap-2">
+                    <span id="val-hand-yaw" class="text-xs mono text-sky-400 font-semibold">0° (正前)</span>
+                    <button id="btn-auto-sweep" type="button" class="px-2 py-0.5 text-xs rounded bg-sky-500/15 text-sky-300 border border-sky-400/30 hover:bg-sky-500/25">
+                      自动左右扫掠
+                    </button>
+                  </div>
+                </div>
+                <input id="slider-hand-yaw" type="range" min="-50" max="50" value="0" class="w-full" />
+                <div class="flex justify-between text-xs text-slate-500 mono">
+                  <span>左偏 -50°</span>
+                  <span>正中 0° (台阶)</span>
+                  <span>右偏 +30° (无障碍坡道)</span>
+                </div>
+              </div>
+
+              <!-- 跨视角记忆测试与步态移动 -->
+              <div class="space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-semibold text-slate-200">步态移动与跨视角记忆实验 (支持 WASD)</span>
+                  <span id="val-breadcrumbs" class="text-xs mono text-lime-400">面包屑: 1 锚点</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <button id="btn-move-fwd" type="button" class="px-2.5 py-1.5 text-xs rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700">前进 +0.4m</button>
+                  <button id="btn-move-left" type="button" class="px-2.5 py-1.5 text-xs rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700">左移</button>
+                  <button id="btn-move-right" type="button" class="px-2.5 py-1.5 text-xs rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700">右移</button>
+                  <button id="btn-reset-pos" type="button" class="px-2.5 py-1.5 text-xs rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-400">重置位置</button>
+                </div>
+                <label class="flex items-center gap-2 text-xs text-slate-300 pt-0.5 cursor-pointer select-none">
+                  <input id="chk-head-turn" type="checkbox" class="rounded border-slate-600 bg-slate-800 text-sky-500" />
+                  <span>模拟胸前相机扭头移开视线（验证 3.0s 持久记忆不丢图，超 4.8s 自动转 9Hz 盲区告警）</span>
+                </label>
+              </div>
+            </div>
+
+            <!-- 食指单键盲操交互栏 -->
+            <div class="pt-2.5 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-xs font-semibold text-slate-400">食指侧键盲操 (GPIO1)：</span>
+                <button id="btn-idx-single" type="button" class="px-2.5 py-1.5 text-xs rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200">
+                  单击：正前校准 / 回巡航
+                </button>
+                <button id="btn-idx-double" type="button" class="px-2.5 py-1.5 text-xs rounded-lg bg-lime-500/15 hover:bg-lime-500/25 border border-lime-400/40 text-lime-300 font-medium">
+                  双击：空间面包屑原路返航
+                </button>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-xs text-slate-400">长按语音磁吸：</span>
+                <button id="btn-voice-ramp" type="button" class="px-2.5 py-1 text-xs rounded-md bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/40 text-cyan-200">“找无障碍坡道”</button>
+                <button id="btn-voice-handle" type="button" class="px-2.5 py-1 text-xs rounded-md bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-amber-200">“找玻璃门把手”</button>
+                <button id="btn-voice-what" type="button" class="px-2.5 py-1 text-xs rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300">“前面挡路是啥”</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右栏：手背 2x3 LRA 热力图 + 6通道 RTP 示波器 + 20B 二进制报文监视器 (5 列) -->
+        <div class="xl:col-span-5 space-y-3">
+          <!-- 虚拟手背 LRA 阵列可视化 -->
+          <div class="panel-card p-3.5">
+            <div class="flex items-center justify-between mb-2">
+              <div>
+                <h2 class="text-sm font-semibold text-white">左手背半指 LRA 实时谐振热力图</h2>
+                <p class="text-xs text-slate-400">掌心全裸露握白杖 · 远近两排等功率正余弦插值表达中距</p>
+              </div>
+              <button id="btn-array-toggle" type="button" class="px-2.5 py-1 text-xs rounded-md border border-slate-700 bg-slate-800 text-sky-300 mono">
+                当前: 2×3 六路黄金阵
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
+              <!-- SVG 手背拓扑 -->
+              <div class="sm:col-span-7 flex justify-center">
+                <svg viewBox="0 0 240 230" class="w-52 h-48 select-none">
+                  <!-- 手背轮廓与半指手套织物 -->
+                  <path d="M 55 210 L 50 118 Q 46 82 58 55 L 68 28 Q 74 18 82 26 L 86 64 L 98 20 Q 106 10 114 20 L 116 62 L 130 20 Q 138 12 145 22 L 144 66 L 160 34 Q 168 26 174 36 L 168 92 L 188 78 Q 198 74 200 86 L 178 138 L 168 210 Z"
+                        fill="#1e293b" stroke="#475569" stroke-width="2" />
+                  <rect x="52" y="72" width="122" height="118" rx="18" fill="#0f172a" fill-opacity="0.78" stroke="#38bdf8" stroke-opacity="0.4" stroke-dasharray="4 3" />
+
+                  <!-- 远排 2.5m (M1, M2, M3) -->
+                  <g id="svg-m1">
+                    <circle id="glow-0" cx="76" cy="94" r="16" fill="#38bdf8" fill-opacity="0.08" />
+                    <circle cx="76" cy="94" r="11" fill="#1e293b" stroke="#64748b" stroke-width="1.5" />
+                    <text x="76" y="92" text-anchor="middle" fill="#e2e8f0" font-size="9" font-weight="600">M1</text>
+                    <text id="txt-amp-0" x="76" y="102" text-anchor="middle" fill="#38bdf8" font-size="8" class="mono">0</text>
+                  </g>
+                  <g id="svg-m2">
+                    <circle id="glow-1" cx="113" cy="90" r="16" fill="#38bdf8" fill-opacity="0.08" />
+                    <circle cx="113" cy="90" r="11" fill="#1e293b" stroke="#64748b" stroke-width="1.5" />
+                    <text x="113" y="88" text-anchor="middle" fill="#e2e8f0" font-size="9" font-weight="600">M2</text>
+                    <text id="txt-amp-1" x="113" y="98" text-anchor="middle" fill="#38bdf8" font-size="8" class="mono">0</text>
+                  </g>
+                  <g id="svg-m3">
+                    <circle id="glow-2" cx="150" cy="94" r="16" fill="#38bdf8" fill-opacity="0.08" />
+                    <circle cx="150" cy="94" r="11" fill="#1e293b" stroke="#64748b" stroke-width="1.5" />
+                    <text x="150" y="92" text-anchor="middle" fill="#e2e8f0" font-size="9" font-weight="600">M3</text>
+                    <text id="txt-amp-2" x="150" y="102" text-anchor="middle" fill="#38bdf8" font-size="8" class="mono">0</text>
+                  </g>
+
+                  <!-- 中排虚拟幻象区 / 可选 3x3 物理马达 M4..M6 -->
+                  <g id="row-mid-group" opacity="0.35">
+                    <circle id="glow-3" cx="76" cy="130" r="13" fill="#38bdf8" fill-opacity="0.05" />
+                    <circle cx="76" cy="130" r="8" fill="#0f172a" stroke="#475569" stroke-dasharray="2 2" />
+                    <text id="txt-amp-3" x="76" y="133" text-anchor="middle" fill="#94a3b8" font-size="7" class="mono">虚</text>
+
+                    <circle id="glow-4" cx="113" cy="128" r="13" fill="#38bdf8" fill-opacity="0.05" />
+                    <circle cx="113" cy="128" r="8" fill="#0f172a" stroke="#475569" stroke-dasharray="2 2" />
+                    <text id="txt-amp-4" x="113" y="131" text-anchor="middle" fill="#94a3b8" font-size="7" class="mono">虚</text>
+
+                    <circle id="glow-5" cx="150" cy="130" r="13" fill="#38bdf8" fill-opacity="0.05" />
+                    <circle cx="150" cy="130" r="8" fill="#0f172a" stroke="#475569" stroke-dasharray="2 2" />
+                    <text id="txt-amp-5" x="150" y="133" text-anchor="middle" fill="#94a3b8" font-size="7" class="mono">虚</text>
+                  </g>
+
+                  <!-- 近排 0.8m (M7, M8, M9) -->
+                  <g id="svg-m7">
+                    <circle id="glow-6" cx="76" cy="166" r="16" fill="#38bdf8" fill-opacity="0.08" />
+                    <circle cx="76" cy="166" r="11" fill="#1e293b" stroke="#64748b" stroke-width="1.5" />
+                    <text x="76" y="164" text-anchor="middle" fill="#e2e8f0" font-size="9" font-weight="600">M7</text>
+                    <text id="txt-amp-6" x="76" y="174" text-anchor="middle" fill="#38bdf8" font-size="8" class="mono">0</text>
+                  </g>
+                  <g id="svg-m8">
+                    <circle id="glow-7" cx="113" cy="164" r="16" fill="#38bdf8" fill-opacity="0.08" />
+                    <circle cx="113" cy="164" r="11" fill="#1e293b" stroke="#64748b" stroke-width="1.5" />
+                    <text x="113" y="162" text-anchor="middle" fill="#e2e8f0" font-size="9" font-weight="600">M8</text>
+                    <text id="txt-amp-7" x="113" y="172" text-anchor="middle" fill="#38bdf8" font-size="8" class="mono">0</text>
+                  </g>
+                  <g id="svg-m9">
+                    <circle id="glow-8" cx="150" cy="166" r="16" fill="#38bdf8" fill-opacity="0.08" />
+                    <circle cx="150" cy="166" r="11" fill="#1e293b" stroke="#64748b" stroke-width="1.5" />
+                    <text x="150" y="164" text-anchor="middle" fill="#e2e8f0" font-size="9" font-weight="600">M9</text>
+                    <text id="txt-amp-8" x="150" y="174" text-anchor="middle" fill="#38bdf8" font-size="8" class="mono">0</text>
+                  </g>
+
+                  <!-- 腕背主控小盒 -->
+                  <rect x="68" y="192" width="90" height="24" rx="6" fill="#1e1b4b" stroke="#6366f1" stroke-width="1.2" />
+                  <text x="113" y="207" text-anchor="middle" fill="#c7d2fe" font-size="8.5" class="mono">ESP32-S3 + BNO085</text>
+                </svg>
+              </div>
+
+              <!-- 三列扇区实时物理读数 -->
+              <div class="sm:col-span-5 space-y-2 text-xs">
+                <div class="p-2 rounded-lg bg-slate-900/90 border border-slate-800">
+                  <div class="flex justify-between text-slate-400"><span>左扇区 (-25°)</span><span id="sec-u-0" class="mono">u=0.05</span></div>
+                  <div id="sec-desc-0" class="font-semibold text-emerald-300 mt-0.5">畅通静默</div>
+                </div>
+                <div class="p-2 rounded-lg bg-slate-900/90 border border-slate-800">
+                  <div class="flex justify-between text-slate-400"><span>正中扇区 (0°)</span><span id="sec-u-1" class="mono">u=0.05</span></div>
+                  <div id="sec-desc-1" class="font-semibold text-rose-300 mt-0.5">上台阶 1.4m</div>
+                </div>
+                <div class="p-2 rounded-lg bg-slate-900/90 border border-slate-800">
+                  <div class="flex justify-between text-slate-400"><span>右扇区 (+25°)</span><span id="sec-u-2" class="mono">u=0.05</span></div>
+                  <div id="sec-desc-2" class="font-semibold text-cyan-300 mt-0.5">缓坡 9.5°</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 6 路 LRA RTP 实时时域波形示波器 -->
+          <div class="panel-card p-3.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <h2 class="text-xs sm:text-sm font-semibold text-white">6 路 DRV2605L RTP 时域包络示波器 (180Hz 载波幅值 0–127)</h2>
+              <span id="osc-waveform-tag" class="text-xs mono text-sky-400">双顿挫 + 流水波</span>
+            </div>
+            <div class="relative h-44 w-full bg-slate-950 rounded-lg border border-slate-800 overflow-hidden">
+              <canvas id="osc-canvas" class="w-full h-full block"></canvas>
+            </div>
+          </div>
+
+          <!-- 20 Byte 二进制 UDP 报文实时十六进制监视器 -->
+          <div class="panel-card p-3 space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold text-slate-300">20-Byte 下行 UDP 帧 (LE: `0xAA55` → `55 AA` + `CRC8`)</span>
+              <span id="pkt-vbat" class="mono text-emerald-400">VBAT: 4060mV · IMU Acc: 3/3</span>
+            </div>
+            <div id="hex-packet-box" class="p-2 rounded-lg bg-slate-950 border border-slate-800 mono text-xs text-sky-300 break-all leading-relaxed">
+              55 AA 01 01 00 4A 00 00 00 00 00 58 00 00 08 00 00 00 00 84
+            </div>
+            <p id="gateway-hint-line" class="text-xs text-slate-500">当前运行浏览器内置物理核；运行 `python -m server.gateway.twin_ws_server` 并访问 `http://127.0.0.1:8765` 可自动直连 Python 网关与 ESP32-S3 真机。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= 视图 2：30 秒自适应皮肤校准与 JSON 配置 ======================= -->
+    <section id="view-calib" class="hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-7 panel-card p-4 space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+            <div>
+              <h2 class="text-base font-bold text-white">30 秒视障者手背皮肤敏感度与安全阈值热调</h2>
+              <p class="text-xs text-slate-400 mt-0.5">针对糖尿病并发周围神经病变或冬季皮肤敏感度下降人群，独立补偿左/中/右体感增益与底噪</p>
+            </div>
+            <button id="btn-calib-preset-reset" type="button" class="px-3 py-1.5 text-xs rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700">
+              恢复出厂标准值
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+            <div class="space-y-1.5">
+              <div class="flex justify-between"><span>左列马达增益 (M1/M7)</span><span id="lbl-gain-l" class="mono text-sky-400">1.00x</span></div>
+              <input id="sld-gain-l" type="range" min="0.6" max="1.5" step="0.05" value="1.0" class="w-full" />
+            </div>
+            <div class="space-y-1.5">
+              <div class="flex justify-between"><span>正中马达增益 (M2/M8)</span><span id="lbl-gain-c" class="mono text-sky-400">1.00x</span></div>
+              <input id="sld-gain-c" type="range" min="0.6" max="1.5" step="0.05" value="1.0" class="w-full" />
+            </div>
+            <div class="space-y-1.5">
+              <div class="flex justify-between"><span>右列马达增益 (M3/M9)</span><span id="lbl-gain-r" class="mono text-sky-400">1.00x</span></div>
+              <input id="sld-gain-r" type="range" min="0.6" max="1.5" step="0.05" value="1.0" class="w-full" />
+            </div>
+            <div class="space-y-1.5">
+              <div class="flex justify-between"><span>皮肤起振底噪 RTP (0–45)</span><span id="lbl-floor-rtp" class="mono text-sky-400">18</span></div>
+              <input id="sld-floor-rtp" type="range" min="0" max="45" step="1" value="18" class="w-full" />
+            </div>
+            <div class="space-y-1.5">
+              <div class="flex justify-between"><span>TrustGuard 盲区否决阈值 u_th</span><span id="lbl-u-th" class="mono text-amber-400">0.45</span></div>
+              <input id="sld-u-th" type="range" min="0.25" max="0.75" step="0.05" value="0.45" class="w-full" />
+            </div>
+            <div class="space-y-1.5">
+              <div class="flex justify-between"><span>跨视角空间记忆保鲜窗 τ₀</span><span id="lbl-tau0" class="mono text-emerald-400">3.0 s</span></div>
+              <input id="sld-tau0" type="range" min="1.0" max="6.0" step="0.5" value="3.0" class="w-full" />
+            </div>
+          </div>
+
+          <!-- 30 秒三列阶梯皮肤敏感度自动校准向导 -->
+          <div class="pt-3 border-t border-slate-800 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-xs font-semibold text-sky-300">30 秒交互式三列皮肤起振阈值校准向导 (TW_MODE_CALIB)</h3>
+                <p id="calib-wiz-status" class="text-xs text-slate-400 mt-0.5">点击开始后将依次探测 左(M1/M7) → 中(M2/M8) → 右(M3/M9) 最小感知幅度</p>
+              </div>
+              <button id="btn-wiz-start" type="button" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 transition">
+                开始 30s 阶梯校准
+              </button>
+            </div>
+            <div id="calib-wiz-controls" class="hidden flex flex-wrap items-center gap-2 p-2.5 rounded-lg bg-slate-900 border border-sky-500/30">
+              <span id="calib-wiz-probe" class="text-xs mono text-sky-300 mr-2">当前试探: 左列 · RTP=12</span>
+              <button id="btn-wiz-weak" type="button" class="px-2.5 py-1 text-xs rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700">太弱 / 没感觉到 (+4)</button>
+              <button id="btn-wiz-felt" type="button" class="px-2.5 py-1 text-xs rounded-md bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/50 text-emerald-200 font-medium">刚好感知到 (记录并下一列)</button>
+              <button id="btn-wiz-strong" type="button" class="px-2.5 py-1 text-xs rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700">太强 (-4)</button>
+              <button id="btn-wiz-cancel" type="button" class="px-2.5 py-1 text-xs rounded-md bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 ml-auto">取消</button>
+            </div>
+          </div>
+
+          <!-- 快通路 34ms 延迟预算分解条 -->
+          <div class="pt-3 border-t border-slate-800 space-y-2">
+            <div class="flex justify-between text-xs">
+              <span class="font-semibold text-slate-200">System 1 快通路全链路端到端延迟分解（远低于 50–80ms 人体眩晕阈值）</span>
+              <span class="mono text-emerald-400 font-bold">总计 34.0 ms</span>
+            </div>
+            <div class="w-full h-5 rounded-lg overflow-hidden flex text-[10px] font-semibold text-slate-950">
+              <div class="bg-sky-400 flex items-center justify-center" style="width:29.4%">采集 10ms</div>
+              <div class="bg-cyan-300 flex items-center justify-center" style="width:25.0%">体素 8.5ms</div>
+              <div class="bg-emerald-400 flex items-center justify-center" style="width:13.2%">射线 4.5ms</div>
+              <div class="bg-indigo-300 flex items-center justify-center" style="width:8.8%">UDP 3ms</div>
+              <div class="bg-amber-300 flex items-center justify-center" style="width:23.6%">LRA 8ms</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- JSON 导入导出与 YAML 同步 -->
+        <div class="lg:col-span-5 panel-card p-4 flex flex-col justify-between space-y-3">
+          <div class="space-y-2">
+            <h3 class="text-sm font-bold text-white">导出 / 导入 `default.yaml` 等效校准 JSON</h3>
+            <p class="text-xs text-slate-400">在此调整完佩戴者最舒适的左右平衡后，一键复制或导入配置供上位机 `POST /api/calib` 直接加载：</p>
+            <textarea id="calib-json-area" rows="9" class="w-full p-2.5 rounded-lg bg-slate-950 border border-slate-800 mono text-xs text-sky-200 focus:outline-none focus:border-sky-400"></textarea>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="btn-copy-calib" type="button" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 transition">
+              复制配置 JSON
+            </button>
+            <button id="btn-apply-json" type="button" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200">
+              从文本框应用配置
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= 视图 3：硬件接线核对与黑客松 5 分钟路演控台 ======================= -->
+    <section id="view-hw" class="hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <!-- 左侧：ESP32-S3 双总线防死锁接线速查 + BOM 进度 -->
+        <div class="lg:col-span-7 panel-card p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-bold text-white">ESP32-S3 SuperMini 双硬件 I2C 与双电源轨接线核对表</h2>
+            <span id="bom-progress-badge" class="px-2.5 py-0.5 text-xs rounded-full bg-sky-500/20 text-sky-300 mono">备料进度 0/8</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr class="border-b border-slate-800 text-slate-400">
+                  <th class="py-2 pr-2">主控引脚</th>
+                  <th class="py-2 pr-2">目标模块</th>
+                  <th class="py-2">防坑焊接核对要点</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-800/70 text-slate-200">
+                <tr><td class="py-2 pr-2 mono text-sky-300">GPIO8 / GPIO9</td><td class="py-2 pr-2">PCA9548A SDA/SCL</td><td class="py-2">Wire (I2C0 400kHz)，A0–A2 接地锁 0x70，SD0–SD5 接 6 路 DRV2605L</td></tr>
+                <tr><td class="py-2 pr-2 mono text-emerald-300">GPIO6 / GPIO7</td><td class="py-2 pr-2">GY-BNO085 SDA/SCL</td><td class="py-2">Wire1 (I2C1 400kHz) 独享总线，杜绝四元数长包与马达选通抢总线</td></tr>
+                <tr><td class="py-2 pr-2 mono text-emerald-300">GPIO5 / GPIO4</td><td class="py-2 pr-2">GY-BNO085 INT/RST</td><td class="py-2">开启 100Hz ARVR_STABILIZED_RV (0x28)，开机硬复位防挂死</td></tr>
+                <tr><td class="py-2 pr-2 mono text-amber-300">GPIO1 / GPIO2</td><td class="py-2 pr-2">食指侧键 / 电池分压</td><td class="py-2">GPIO1 内部上拉并 100nF 消抖；GPIO2 接双 100kΩ 分压测锂电电压</td></tr>
+                <tr><td class="py-2 pr-2 mono text-rose-300">VBAT 动力母线</td><td class="py-2 pr-2">6× DRV2605L VIN</td><td class="py-2">严禁接 3.3V LDO！直接从 800mAh 锂电引出并焊 470μF 电容防重启</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="pt-2 border-t border-slate-800 space-y-1.5" id="hw-checklist-box">
+            <!-- 动态渲染可勾选备料与装机检查项 -->
+          </div>
+        </div>
+
+        <!-- 右侧：黑客松 5 分钟路演倒计时与评委 30 秒蒙眼互动控台 -->
+        <div class="lg:col-span-5 panel-card p-4 space-y-3 flex flex-col justify-between">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-base font-bold text-white">黑客松 5:00 舞台路演计时控台</h2>
+              <span id="stage-timer-readout" class="text-xl font-bold mono text-sky-400">05:00</span>
+            </div>
+            <div class="flex gap-2">
+              <button id="btn-timer-start" type="button" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950">开始 / 暂停路演计时</button>
+              <button id="btn-timer-reset" type="button" class="px-3 py-1.5 text-xs rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700">重置 5:00</button>
+            </div>
+
+            <div class="space-y-2 text-xs" id="stage-cue-list">
+              <div data-min="250" class="stage-cue p-2.5 rounded-lg bg-slate-900 border border-slate-800">
+                <div class="font-semibold text-sky-300">0:00–0:50 · 痛点破题与白杖三米真空</div>
+                <p class="text-slate-400 mt-0.5">点明旧手套“狂振麻木、转头丢图、玻璃门静默漏报”，亮出 ¥288 露掌半指真机。</p>
+              </div>
+              <div data-min="170" class="stage-cue p-2.5 rounded-lg bg-slate-900 border border-slate-800">
+                <div class="font-semibold text-cyan-300">0:50–2:10 · 转头不丢图 + 摸出右侧无障碍坡道</div>
+                <p class="text-slate-400 mt-0.5">故意扭开胸前镜头，大屏体素稳固驻留；手掌右扫 30° 从双脉冲台阶切为渐强流水波。</p>
+              </div>
+              <div data-min="100" class="stage-cue p-2.5 rounded-lg bg-slate-900 border border-slate-800">
+                <div class="font-semibold text-amber-300">2:10–3:20 · 透明亚克力玻璃门 + 十字极简语音</div>
+                <p class="text-slate-400 mt-0.5">走近透明亚克力板触发 9Hz 沙沙微颤 → 伸白杖敲击确认 → 长按问“找门把手”。</p>
+              </div>
+              <div data-min="30" class="stage-cue p-2.5 rounded-lg bg-slate-900 border border-slate-800">
+                <div class="font-semibold text-emerald-300">3:20–4:30 · 邀请评委套一次性内衬手套 30s 盲测</div>
+                <p class="text-slate-400 mt-0.5">评委蒙眼挥手即刻指出随机摆放的斜坡方向，随后双击侧键演示面包屑返航与拔线离线保护。</p>
+              </div>
+            </div>
+          </div>
+          <div class="p-2.5 rounded-lg bg-indigo-950/50 border border-indigo-500/30 text-xs text-indigo-200">
+            提示：路演投屏时切回“三维孪生实测台”并打开“180Hz 谐振听觉监听”，全场评委无需戴手套也能直观听见四类触觉包络的清脆差异。
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      // ================= 1. 全局仿真与校准状态 =================
+      const STATE = {
+        activeTab: 'twin',
+        scenario: 'stairs',     // 'stairs' | 'ped' | 'glass'
+        mode: 1,                // 0=CRUISE, 1=PROBE, 2=VOICE_MAGNET, 3=RETURN, 4=CALIB
+        array3x3: false,        // false=2x3六路黄金阵, true=3x3对比
+        handYawDeg: 0,
+        autoSweep: false,
+        headTurnedAway: false,
+        lastObservedTime: 0,
+        simTime: 0,
+        userX: 0.0,
+        userY: 0.0,
+        breadcrumbs: [{ x: 0.0, y: 0.0 }],
+        returnCursor: 0,
+        magnetTarget: null,     // { x, y, label, reply }
+        watchdogActive: false,
+        watchdogStartTime: -99,
+        audioEnabled: false,
+        gatewayConnected: false,
+        ws: null,
+        liveSnapshot: null,
+        calibWizard: {
+          active: false,
+          colIdx: 0,
+          probeAmp: 12,
+          thresholds: [18, 18, 18]
+        },
+        calib: {
+          gainLeft: 1.0,
+          gainCenter: 1.0,
+          gainRight: 1.0,
+          minFloorRtp: 18,
+          uThresh: 0.45,
+          tau0Sec: 3.0
+        },
+        rtp9: [0, 0, 0, 0, 0, 0, 0, 0, 0],
+        tremorMask: 0,
+        seq: 0,
+        oscHistory: [],         // 最近 130 帧的 6 路幅值
+        pedX: 2.0,
+        pedY: 1.35,
+        pedVx: -0.12,
+        pedVy: -0.78,
+        timerRemainingSec: 300,
+        timerRunning: false
+      };
+
+      const BOM_CHECKS = [
+        { id: 'c1', text: 'ESP32-S3 SuperMini 原生 Type-C 板 ×2 (上电验证串口枚举)' },
+        { id: 'c2', text: 'GY-BNO085 带晶振成品九轴模块 ×1 (确认非裸片，接 Wire1 GPIO6/7)' },
+        { id: 'c3', text: 'PCA9548A 选通板 + 6× DRV2605L 闭环驱动板 (A0-A2 接地锁 0x70)' },
+        { id: 'c4', text: '6× 1030 LRA 180Hz 扁平线性马达 (底部贴 2mm EVA 泡棉圈隔振)' },
+        { id: 'c5', text: 'VBAT 锂电母线直连 DRV2605L VIN 并焊接 470μF 储能电容' },
+        { id: 'c6', text: '首次上电按住食指键完成 DRV2605L 闭环 Auto-Calibration 写入 NVS' },
+        { id: 'c7', text: '拔线断流实测：300ms 内触发“长—短—长”告警并归零静默' },
+        { id: 'c8', text: '赛场道具：60×80cm 透明亚克力板 + 纸箱斜坡 + 一次性卫生内衬手套' }
+      ];
+
+      let checkedMap = {};
+      try {
+        const saved = localStorage.getItem('tw_bom_checks_v1');
+        if (saved) checkedMap = JSON.parse(saved) || {};
+      } catch (e) {
+        checkedMap = {};
+      }
+
+      // ================= 2. 轻量通知与 CRC8 工具 =================
+      let toastTimer = null;
+      function showToast(msg) {
+        const bar = document.getElementById('toast-bar');
+        const txt = document.getElementById('toast-msg');
+        txt.textContent = msg;
+        bar.classList.remove('hidden');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          bar.classList.add('hidden');
+        }, 2800);
+      }
+
+      function crc8Poly07(bytes) {
+        let crc = 0x00;
+        for (let i = 0; i < bytes.length; i++) {
+          crc ^= bytes[i];
+          for (let b = 0; b < 8; b++) {
+            crc = (crc & 0x80) ? (((crc << 1) ^ 0x07) & 0xFF) : ((crc << 1) & 0xFF);
+          }
+        }
+        return crc;
+      }
+
+      // ================= 3. Web Audio 180Hz LRA 谐振听觉监听器 =================
+      let audioCtx = null;
+      let oscNodes = [];
+      let gainNodes = [];
+
+      function initWebAudio() {
+        if (audioCtx) return;
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+        audioCtx = new AudioContextClass();
+        const freqs = [176, 180, 184]; // 左/中/右微差频营造清晰立体声谐振感
+        const pans = [-0.75, 0.0, 0.75];
+        for (let c = 0; c < 3; c++) {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.value = freqs[c];
+          gain.gain.value = 0.0;
+          if (audioCtx.createStereoPanner) {
+            const panner = audioCtx.createStereoPanner();
+            panner.pan.value = pans[c];
+            osc.connect(gain);
+            gain.connect(panner);
+            panner.connect(audioCtx.destination);
+          } else {
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+          }
+          osc.start();
+          oscNodes.push(osc);
+          gainNodes.push(gain);
+        }
+      }
+
+      function updateAudioAmplitudes(rtp9) {
+        if (!audioCtx || !STATE.audioEnabled) {
+          for (let i = 0; i < gainNodes.length; i++) {
+            gainNodes[i].gain.value = 0.0;
+          }
+          return;
+        }
+        for (let c = 0; c < 3; c++) {
+          const combined = Math.max(rtp9[c], rtp9[c + 6]) / 127.0;
+          gainNodes[c].gain.setTargetAtTime(combined * 0.09, audioCtx.currentTime, 0.012);
+        }
+      }
+
+      // ================= 4. 世界模型几何、反事实 CPA 与 TrustGuard 物理核 =================
+      function querySectorWorld(colOffsetIndex, handYawDeg, now) {
+        // colOffsetIndex: -1=左(-25°), 0=中(0°), +1=右(+25°)
+        // 界面约定：handYawDeg 左负右正；世界系 +X 正前，+Y 左，-Y 右
+        const worldHeadingDeg = -(handYawDeg + colOffsetIndex * 25.0);
+        const rad = worldHeadingDeg * Math.PI / 180.0;
+        const dx = Math.cos(rad);
+        const dy = Math.sin(rad);
+
+        let terrain = 'CLEAR';
+        let distM = 2.7;
+        let cDepth = 0.96;
+        let sGlass = 0.0;
+
+        for (let d = 0.65; d <= 2.75; d += 0.1) {
+          const wx = STATE.userX + d * dx;
+          const wy = STATE.userY + d * dy;
+
+          if (STATE.scenario === 'stairs') {
+            // 正前与左侧 (wx in [1.4, 2.5], wy >= -0.32): 三级离散上行台阶
+            if (wx >= 1.4 && wx <= 2.5 && wy >= -0.32 && wy <= 1.25) {
+              terrain = 'STEP_UP';
+              distM = d;
+              break;
+            }
+            // 右侧 (wx in [1.15, 2.65], wy in [-1.55, -0.42]): 9.5° 平缓无障碍坡道
+            if (wx >= 1.15 && wx <= 2.65 && wy < -0.42 && wy >= -1.55) {
+              terrain = 'RAMP';
+              distM = d;
+              break;
+            }
+          } else if (STATE.scenario === 'ped') {
+            // 右侧路缘边界 (wy < -1.15)
+            if (wy < -1.15) {
+              terrain = 'RAMP';
+              distM = d;
+              break;
+            }
+            // 左侧行道树立柱
+            if (Math.hypot(wx - 2.1, wy - 1.35) < 0.28) {
+              terrain = 'OBSTACLE';
+              distM = d;
+              break;
+            }
+          } else if (STATE.scenario === 'glass') {
+            // 无框透明落地玻璃门 (wx in [1.45, 1.70], wy in [-0.75, 0.75]) -> 红外穿透低回波
+            if (wx >= 1.42 && wx <= 1.72 && Math.abs(wy) <= 0.78) {
+              terrain = 'CLEAR'; // 传统测距误以为空旷畅通！靠 TrustGuard 救回
+              cDepth = 0.16;
+              sGlass = 1.0;
+              distM = d;
+              break;
+            }
+            // 两侧混凝土门框墙体
+            if (wx >= 1.42 && wx <= 1.72 && Math.abs(wy) > 0.78) {
+              terrain = 'OBSTACLE';
+              distM = d;
+              break;
+            }
+          }
+        }
+
+        // 动态行人 2.0s 动作条件反事实最小会遇距离 (CPA)
+        let ttcRisk = false;
+        let minCpa = 9.9;
+        if (STATE.scenario === 'ped') {
+          const vUserX = 0.95 * dx;
+          const vUserY = 0.95 * dy;
+          const dpX = STATE.userX - STATE.pedX;
+          const dpY = STATE.userY - STATE.pedY;
+          const dvX = vUserX - STATE.pedVx;
+          const dvY = vUserY - STATE.pedVy;
+          const dv2 = dvX * dvX + dvY * dvY;
+          let tau = dv2 > 1e-5 ? -(dpX * dvX + dpY * dvY) / dv2 : 0.0;
+          tau = Math.max(0.0, Math.min(2.0, tau));
+          minCpa = Math.hypot(dpX + tau * dvX, dpY + tau * dvY);
+          if (minCpa < 0.85) ttcRisk = true;
+        }
+
+        // 认知不确定度 u_t 计算
+        const age = Math.max(0.0, now - STATE.lastObservedTime);
+        const decayDt = Math.max(0.0, age - STATE.calib.tau0Sec);
+        const freshness = Math.exp(-0.35 * decayDt);
+        const u_t = Math.min(1.0, Math.max(0.0, 1.0 - cDepth * freshness * (1.0 - 0.85 * sGlass)));
+
+        return {
+          terrain: terrain,
+          distM: distM,
+          u_t: u_t,
+          ttcRisk: ttcRisk,
+          minCpa: minCpa
+        };
+      }
+
+      function applyGain(colIdx, rawAmp) {
+        if (rawAmp <= 1.0) return 0;
+        const gains = [STATE.calib.gainLeft, STATE.calib.gainCenter, STATE.calib.gainRight];
+        const scaled = rawAmp * gains[colIdx];
+        const floor = STATE.calib.minFloorRtp;
+        const out = floor + (127 - floor) * (Math.min(127, scaled) / 127.0);
+        return Math.max(0, Math.min(127, Math.round(out)));
+      }
+
+      function interpolatePair(colIdx, baseAmp, distM) {
+        if (baseAmp <= 1.0) return [0, 0];
+        const eta = Math.max(0.0, Math.min(1.0, (distM - 0.8) / 1.7));
+        const nearA = applyGain(colIdx, baseAmp * Math.cos(0.5 * Math.PI * eta));
+        const farA = applyGain(colIdx, baseAmp * Math.sin(0.5 * Math.PI * eta));
+        return [nearA, farA];
+      }
+
+      // ================= 5. Three.js 三维持久体素世界视窗 =================
+      const viewportEl = document.getElementById('three-viewport');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x070b14);
+
+      const camera = new THREE.PerspectiveCamera(48, 1.6, 0.1, 60);
+      let camOrbitTheta = -0.65;
+      let camOrbitPhi = 0.72;
+      let camRadius = 5.4;
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      viewportEl.appendChild(renderer.domElement);
+
+      scene.add(new THREE.AmbientLight(0xffffff, 0.65));
+      const dirLight = new THREE.DirectionalLight(0xbae6fd, 0.85);
+      dirLight.position.set(-3, 4, 6);
+      scene.add(dirLight);
+
+      const gridHelper = new THREE.GridHelper(10, 20, 0x1e293b, 0x111827);
+      gridHelper.rotation.x = Math.PI / 2; // Z 轴朝上平面
+      scene.add(gridHelper);
+      camera.up.set(0, 0, 1);
+
+      const worldGroup = new THREE.Group();
+      const serverVoxelGroup = new THREE.Group();
+      const crumbGroup = new THREE.Group();
+      const dynamicGroup = new THREE.Group();
+      scene.add(worldGroup);
+      scene.add(serverVoxelGroup);
+      scene.add(crumbGroup);
+      scene.add(dynamicGroup);
+
+      // 用户化身与三束手势空间查询射线
+      const userMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.16, 0.18, 0.85, 16),
+        new THREE.MeshLambertMaterial({ color: 0x38bdf8 })
+      );
+      userMesh.rotation.x = Math.PI / 2;
+      scene.add(userMesh);
+
+      const rayLines = [];
+      for (let i = 0; i < 3; i++) {
+        const geo = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(0, 0, 0.55),
+          new THREE.Vector3(2.5, 0, 0.15)
+        ]);
+        const mat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85 });
+        const line = new THREE.Line(geo, mat);
+        scene.add(line);
+        rayLines.push(line);
+      }
+
+      // 动态行人 + 2.0s 卡尔曼预测碰撞锥
+      const pedMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.15, 0.15, 0.9, 14),
+        new THREE.MeshLambertMaterial({ color: 0xf43f5e })
+      );
+      pedMesh.rotation.x = Math.PI / 2;
+      dynamicGroup.add(pedMesh);
+
+      const coneGeo = new THREE.ConeGeometry(0.32, 1.5, 16);
+      const coneMat = new THREE.MeshBasicMaterial({ color: 0xfb7185, transparent: true, opacity: 0.28, wireframe: false });
+      const pedCone = new THREE.Mesh(coneGeo, coneMat);
+      dynamicGroup.add(pedCone);
+
+      // 磁吸目标高亮环
+      const magnetMesh = new THREE.Mesh(
+        new THREE.TorusGeometry(0.18, 0.035, 10, 24),
+        new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+      );
+      magnetMesh.visible = false;
+      scene.add(magnetMesh);
+
+      function rebuildScenarioVoxels() {
+        while (worldGroup.children.length > 0) {
+          worldGroup.remove(worldGroup.children[0]);
+        }
+        const boxGeo = new THREE.BoxGeometry(0.22, 0.22, 1.0);
+
+        if (STATE.scenario === 'stairs') {
+          // 绿色安全净空引导走廊 (右侧引向无障碍坡道)
+          for (let x = 0.3; x <= 1.1; x += 0.25) {
+            for (let y = -1.2; y <= 0.8; y += 0.25) {
+              const m = new THREE.Mesh(boxGeo, new THREE.MeshLambertMaterial({ color: 0x10b981, transparent: true, opacity: 0.35 }));
+              m.scale.z = 0.04;
+              m.position.set(x, y, 0.02);
+              worldGroup.add(m);
+            }
+          }
+          // 正前离散三级台阶 (珊瑚红)
+          for (let s = 0; s < 3; s++) {
+            const x0 = 1.45 + s * 0.32;
+            const h = (s + 1) * 0.16;
+            for (let y = -0.25; y <= 1.15; y += 0.24) {
+              const m = new THREE.Mesh(boxGeo, new THREE.MeshLambertMaterial({ color: 0xf43f5e }));
+              m.scale.z = h;
+              m.position.set(x0, y, h * 0.5);
+              worldGroup.add(m);
+            }
+          }
+          // 右侧 9.5° 连续无障碍坡道 (青色渐变高度体素)
+          for (let x = 1.2; x <= 2.6; x += 0.22) {
+            const h = Math.max(0.05, (x - 1.15) * 0.28);
+            for (let y = -1.45; y <= -0.5; y += 0.24) {
+              const m = new THREE.Mesh(boxGeo, new THREE.MeshLambertMaterial({ color: 0x22d3ee }));
+              m.scale.z = h;
+              m.position.set(x, y, h * 0.5);
+              worldGroup.add(m);
+            }
+          }
+          STATE.handYawDeg = 0;
+          STATE.mode = 1; // 停步摸地形
+        } else if (STATE.scenario === 'ped') {
+          // 静默虚拟盲道绿色净空带
+          for (let x = -0.2; x <= 3.0; x += 0.26) {
+            for (let y = -0.9; y <= 0.9; y += 0.26) {
+              const m = new THREE.Mesh(boxGeo, new THREE.MeshLambertMaterial({ color: 0x10b981, transparent: true, opacity: 0.28 }));
+              m.scale.z = 0.03;
+              m.position.set(x, y, 0.015);
+              worldGroup.add(m);
+            }
+            // 右侧路缘石
+            const curb = new THREE.Mesh(boxGeo, new THREE.MeshLambertMaterial({ color: 0x38bdf8 }));
+            curb.scale.z = 0.14;
+            curb.position.set(x, -1.25, 0.07);
+            worldGroup.add(curb);
+          }
+          // 左侧行道树硬立柱
+          const pillar = new THREE.Mesh(boxGeo, new THREE.MeshLambertMaterial({ color: 0xf43f5e }));
+          pillar.scale.set(1.3, 1.3, 1.2);
+          pillar.position.set(2.1, 1.35, 0.6);
+          worldGroup.add(pillar);
+
+          STATE.pedX = 2.15;
+          STATE.pedY = 1.45;
+          STATE.handYawDeg = 0;
+          STATE.mode = 0; // 默认静默巡航
+        } else if (STATE.scenario === 'glass') {
+          // 透明落地玻璃门低置信度琥珀色盲区体素阵列
+          for (let y = -0.72; y <= 0.72; y += 0.24) {
+            const glassVoxel = new THREE.Mesh(
+              boxGeo,
+              new THREE.MeshLambertMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.48 })
+            );
+            glassVoxel.scale.set(0.7, 0.95, 1.35);
+            glassVoxel.position.set(1.55, y, 0.68);
+            worldGroup.add(glassVoxel);
+          }
+          // 两侧实体门框墙
+          [-1.05, -0.9, 0.9, 1.05].forEach(function (yw) {
+            const wall = new THREE.Mesh(boxGeo, new THREE.MeshLambertMaterial({ color: 0x64748b }));
+            wall.scale.set(1.0, 0.9, 1.45);
+            wall.position.set(1.55, yw, 0.72);
+            worldGroup.add(wall);
+          });
+          // 右侧金属门把手高价值微目标
+          const handle = new THREE.Mesh(
+            new THREE.BoxGeometry(0.08, 0.12, 0.28),
+            new THREE.MeshLambertMaterial({ color: 0xfacc15 })
+          );
+          handle.position.set(1.48, -0.45, 0.75);
+          worldGroup.add(handle);
+
+          STATE.handYawDeg = 0;
+          STATE.mode = 0;
+        }
+        document.getElementById('slider-hand-yaw').value = String(STATE.handYawDeg);
+        rebuildBreadcrumbMeshes();
+      }
+
+      function rebuildBreadcrumbMeshes() {
+        while (crumbGroup.children.length > 0) {
+          crumbGroup.remove(crumbGroup.children[0]);
+        }
+        const sphereGeo = new THREE.SphereGeometry(0.07, 10, 10);
+        const sphereMat = new THREE.MeshBasicMaterial({ color: 0xa3e635 });
+        STATE.breadcrumbs.forEach(function (pt) {
+          const s = new THREE.Mesh(sphereGeo, sphereMat);
+          s.position.set(pt.x, pt.y, 0.08);
+          crumbGroup.add(s);
+        });
+        document.getElementById('val-breadcrumbs').textContent = '面包屑: ' + STATE.breadcrumbs.length + ' 锚点';
+      }
+
+      function resizeThree() {
+        const w = viewportEl.clientWidth || 600;
+        const h = viewportEl.clientHeight || 360;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h, false);
+      }
+      window.addEventListener('resize', resizeThree);
+
+      // 鼠标拖拽旋转 3D 观察相机
+      let dragging = false;
+      let prevX = 0;
+      let prevY = 0;
+      viewportEl.addEventListener('pointerdown', function (e) {
+        dragging = true;
+        prevX = e.clientX;
+        prevY = e.clientY;
+      });
+      window.addEventListener('pointerup', function () {
+        dragging = false;
+      });
+      window.addEventListener('pointermove', function (e) {
+        if (!dragging) return;
+        const dx = e.clientX - prevX;
+        const dy = e.clientY - prevY;
+        prevX = e.clientX;
+        prevY = e.clientY;
+        camOrbitTheta -= dx * 0.008;
+        camOrbitPhi = Math.max(0.25, Math.min(1.38, camOrbitPhi - dy * 0.006));
+      });
+      viewportEl.addEventListener('wheel', function (e) {
+        e.preventDefault();
+        camRadius = Math.max(2.6, Math.min(9.5, camRadius + e.deltaY * 0.004));
+      }, { passive: false });
+
+      // ================= 6. 6 路示波器绘制 =================
+      const oscCanvas = document.getElementById('osc-canvas');
+      const oscCtx = oscCanvas.getContext('2d');
+
+      function drawOscilloscope() {
+        const rect = oscCanvas.parentElement.getBoundingClientRect();
+        const w = Math.max(260, Math.floor(rect.width));
+        const h = Math.max(150, Math.floor(rect.height));
+        if (oscCanvas.width !== w || oscCanvas.height !== h) {
+          oscCanvas.width = w;
+          oscCanvas.height = h;
+        }
+        oscCtx.clearRect(0, 0, w, h);
+
+        const channels = [
+          { slot: 0, name: 'M1 远左', color: '#38bdf8' },
+          { slot: 1, name: 'M2 远中', color: '#f43f5e' },
+          { slot: 2, name: 'M3 远右', color: '#22d3ee' },
+          { slot: 6, name: 'M7 近左', color: '#818cf8' },
+          { slot: 7, name: 'M8 近中', color: '#fb7185' },
+          { slot: 8, name: 'M9 近右', color: '#34d399' }
+        ];
+        const laneH = h / channels.length;
+
+        channels.forEach(function (ch, idx) {
+          const yBase = (idx + 1) * laneH - 4;
+          oscCtx.strokeStyle = 'rgba(51, 65, 85, 0.45)';
+          oscCtx.lineWidth = 1;
+          oscCtx.beginPath();
+          oscCtx.moveTo(0, yBase);
+          oscCtx.lineTo(w, yBase);
+          oscCtx.stroke();
+
+          oscCtx.fillStyle = '#94a3b8';
+          oscCtx.font = '10px JetBrains Mono, monospace';
+          oscCtx.fillText(ch.name, 6, yBase - laneH + 13);
+
+          if (STATE.oscHistory.length > 1) {
+            oscCtx.strokeStyle = ch.color;
+            oscCtx.lineWidth = 1.6;
+            oscCtx.beginPath();
+            const maxPts = 130;
+            for (let i = 0; i < STATE.oscHistory.length; i++) {
+              const x = 58 + ((w - 64) * i) / maxPts;
+              const amp = STATE.oscHistory[i][ch.slot] / 127.0;
+              const y = yBase - amp * (laneH - 7);
+              if (i === 0) oscCtx.moveTo(x, y);
+              else oscCtx.lineTo(x, y);
+            }
+            oscCtx.stroke();
+          }
+        });
+      }
+
+      // ================= 6B. Python 网关实时 WebSocket / REST 联调桥接 =================
+      function sendGatewayCmd(payload) {
+        if (STATE.gatewayConnected && STATE.ws && STATE.ws.readyState === WebSocket.OPEN) {
+          STATE.ws.send(JSON.stringify(payload));
+          return true;
+        }
+        return false;
+      }
+
+      function syncCalibSlidersFromState() {
+        document.getElementById('sld-gain-l').value = String(STATE.calib.gainLeft);
+        document.getElementById('lbl-gain-l').textContent = STATE.calib.gainLeft.toFixed(2) + 'x';
+        document.getElementById('sld-gain-c').value = String(STATE.calib.gainCenter);
+        document.getElementById('lbl-gain-c').textContent = STATE.calib.gainCenter.toFixed(2) + 'x';
+        document.getElementById('sld-gain-r').value = String(STATE.calib.gainRight);
+        document.getElementById('lbl-gain-r').textContent = STATE.calib.gainRight.toFixed(2) + 'x';
+        document.getElementById('sld-floor-rtp').value = String(STATE.calib.minFloorRtp);
+        document.getElementById('lbl-floor-rtp').textContent = String(Math.round(STATE.calib.minFloorRtp));
+        document.getElementById('sld-u-th').value = String(STATE.calib.uThresh);
+        document.getElementById('lbl-u-th').textContent = STATE.calib.uThresh.toFixed(2);
+        document.getElementById('sld-tau0').value = String(STATE.calib.tau0Sec);
+        document.getElementById('lbl-tau0').textContent = STATE.calib.tau0Sec.toFixed(1) + ' s';
+        syncCalibJsonBox();
+      }
+
+      function updateWizardUI(wiz) {
+        const ctrl = document.getElementById('calib-wiz-controls');
+        const statusEl = document.getElementById('calib-wiz-status');
+        const probeEl = document.getElementById('calib-wiz-probe');
+        const colNames = ['左列 (M1/M7)', '中列 (M2/M8)', '右列 (M3/M9)'];
+        if (wiz.active) {
+          ctrl.classList.remove('hidden');
+          probeEl.textContent = '当前试探: ' + (wiz.col_name || colNames[wiz.colIdx || 0]) + ' · RTP=' + (wiz.probe_amp || wiz.probeAmp);
+          statusEl.textContent = '请专注于左手背震感，判断是否刚达到最小清晰感知阈值';
+        } else {
+          ctrl.classList.add('hidden');
+          if (wiz.completed) {
+            statusEl.textContent = '已完成三列敏感度标定，推荐底噪 RTP=' + STATE.calib.minFloorRtp;
+          }
+        }
+      }
+
+      function renderLiveVoxels(voxels) {
+        if (!Array.isArray(voxels) || voxels.length === 0) return;
+        while (serverVoxelGroup.children.length > 0) {
+          serverVoxelGroup.remove(serverVoxelGroup.children[0]);
+        }
+        const geo = new THREE.BoxGeometry(0.16, 0.16, 1.0);
+        const colors = {
+          clear: 0x10b981,
+          ramp: 0x22d3ee,
+          step: 0xf43f5e,
+          obstacle: 0xe11d48,
+          glass: 0xf59e0b
+        };
+        voxels.forEach(function (v) {
+          const col = colors[v.kind] || 0x334155;
+          const op = v.kind === 'clear' ? 0.25 : (v.kind === 'glass' ? 0.50 : 0.85);
+          const h = Math.max(0.04, Math.abs(v.z) + (v.span > 0.25 ? v.span : 0.04));
+          const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: col, transparent: op < 1, opacity: op }));
+          m.scale.z = h;
+          m.position.set(v.x, v.y, h * 0.5);
+          serverVoxelGroup.add(m);
+        });
+        worldGroup.visible = false;
+        serverVoxelGroup.visible = true;
+      }
+
+      function applyGatewaySnapshot(snap) {
+        STATE.liveSnapshot = snap;
+        if (snap.scenario && snap.scenario !== STATE.scenario) {
+          STATE.scenario = snap.scenario;
+          ['stairs', 'ped', 'glass'].forEach(function (s) {
+            const b = document.getElementById('btn-scen-' + s);
+            if (s === snap.scenario) b.classList.add('scen-active');
+            else b.classList.remove('scen-active');
+          });
+        }
+        if (typeof snap.mode_id === 'number') STATE.mode = snap.mode_id;
+        if (Array.isArray(snap.user_pos)) {
+          STATE.userX = snap.user_pos[0];
+          STATE.userY = snap.user_pos[1];
+        }
+        if (typeof snap.hand_yaw_deg === 'number') {
+          STATE.handYawDeg = Math.round(-snap.hand_yaw_deg);
+          document.getElementById('slider-hand-yaw').value = String(STATE.handYawDeg);
+        }
+        if (Array.isArray(snap.breadcrumbs) && snap.breadcrumbs.length !== STATE.breadcrumbs.length) {
+          STATE.breadcrumbs = snap.breadcrumbs;
+          rebuildBreadcrumbMeshes();
+        }
+        if (Array.isArray(snap.voxels)) {
+          renderLiveVoxels(snap.voxels);
+        }
+        if (Array.isArray(snap.tracked_entities) && snap.tracked_entities.length > 0) {
+          dynamicGroup.visible = true;
+          const p = snap.tracked_entities[0];
+          STATE.pedX = p.pos[0];
+          STATE.pedY = p.pos[1];
+          STATE.pedVx = p.vel[0];
+          STATE.pedVy = p.vel[1];
+          pedMesh.position.set(STATE.pedX, STATE.pedY, 0.45);
+          pedCone.position.set(STATE.pedX + STATE.pedVx * 0.9, STATE.pedY + STATE.pedVy * 0.9, 0.25);
+          pedCone.rotation.z = Math.atan2(STATE.pedVy, STATE.pedVx) - Math.PI / 2;
+        } else {
+          dynamicGroup.visible = false;
+        }
+        if (snap.magnet_target && Array.isArray(snap.magnet_target.pos)) {
+          magnetMesh.visible = true;
+          magnetMesh.position.set(snap.magnet_target.pos[0], snap.magnet_target.pos[1], 0.72);
+        } else {
+          magnetMesh.visible = false;
+        }
+        if (snap.voice_reply) {
+          const bubble = document.getElementById('hud-voice-bubble');
+          bubble.textContent = '十字短语音：“' + snap.voice_reply + '”';
+          bubble.classList.remove('hidden');
+        }
+        if (Array.isArray(snap.rtp_9)) {
+          STATE.rtp9 = snap.rtp_9.slice();
+          if (STATE.array3x3) {
+            for (let c = 0; c < 3; c++) STATE.rtp9[c + 3] = Math.round((STATE.rtp9[c] + STATE.rtp9[c + 6]) * 0.5);
+          }
+          STATE.oscHistory.push(STATE.rtp9.slice());
+          if (STATE.oscHistory.length > 130) STATE.oscHistory.shift();
+          updateAudioAmplitudes(STATE.rtp9);
+        }
+        STATE.tremorMask = snap.tremor_mask || 0;
+        if (snap.calibration) {
+          STATE.calib.uThresh = snap.calibration.u_thresh;
+          STATE.calib.tau0Sec = snap.calibration.tau_0_sec;
+          STATE.calib.gainLeft = snap.calibration.gain_left;
+          STATE.calib.gainCenter = snap.calibration.gain_center;
+          STATE.calib.gainRight = snap.calibration.gain_right;
+          STATE.calib.minFloorRtp = snap.calibration.min_floor_rtp;
+        }
+        if (snap.calib_wizard) {
+          updateWizardUI(snap.calib_wizard);
+        }
+        if (snap.downlink_hex) {
+          document.getElementById('hex-packet-box').textContent = snap.downlink_hex;
+        }
+        const udp = snap.udp || {};
+        document.getElementById('pkt-vbat').textContent =
+          'VBAT: ' + (snap.vbat_mv || 4060) + 'mV · IMU: ' + (snap.imu_accuracy ?? 3) + '/3 · UDP RX/TX ' + (udp.rx_count || 0) + '/' + (udp.tx_count || 0);
+        const badge = document.getElementById('badge-link-state');
+        if (snap.watchdog_active) {
+          badge.textContent = 'UDP 断流 >300ms · 硬件看门狗告警';
+          badge.className = 'px-2 py-0.5 text-xs rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/50 mono';
+        } else {
+          badge.textContent = '网关 50Hz 引擎 · 计算 ' + (snap.latency_ms ?? 0.4).toFixed(2) + 'ms' + (udp.link_alive ? ' · 真机在线' : '');
+          badge.className = 'px-2 py-0.5 text-xs rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 mono';
+        }
+      }
+
+      function connectGatewayWS(silent) {
+        if (!window.WebSocket) return;
+        const proto = window.location.protocol === 'https:' ? 'wss://' : 'ws://';
+        const host = window.location.host || '127.0.0.1:8765';
+        const url = proto + host + '/ws/twin';
+        try {
+          const ws = new WebSocket(url);
+          ws.onopen = function () {
+            STATE.ws = ws;
+            STATE.gatewayConnected = true;
+            const btn = document.getElementById('btn-gateway-toggle');
+            btn.textContent = '后端: Python 网关已连接';
+            btn.className = 'px-2 py-0.5 text-xs rounded-full bg-sky-500/20 text-sky-300 border border-sky-400/50 mono';
+            if (!silent) showToast('已直连 Python 实时世界网关与 UDP 硬件桥');
+          };
+          ws.onmessage = function (evt) {
+            try {
+              const data = JSON.parse(evt.data);
+              if (data.event === 'voice' && data.voice_reply) {
+                triggerShortVoiceMagnet(data.voice_reply, null);
+                return;
+              }
+              applyGatewaySnapshot(data);
+            } catch (e) {}
+          };
+          ws.onclose = function () {
+            const wasConn = STATE.gatewayConnected;
+            STATE.gatewayConnected = false;
+            STATE.ws = null;
+            worldGroup.visible = true;
+            serverVoxelGroup.visible = false;
+            const btn = document.getElementById('btn-gateway-toggle');
+            btn.textContent = '后端: 浏览器离线核';
+            btn.className = 'px-2 py-0.5 text-xs rounded-full bg-slate-800 text-slate-300 border border-slate-700 hover:border-sky-400 transition mono';
+            if (wasConn && !silent) showToast('网关连接已断开，已平滑切回浏览器内置物理核');
+          };
+          ws.onerror = function () {
+            if (!silent && !STATE.gatewayConnected) {
+              showToast('未检测到本地网关，继续使用浏览器内置物理核');
+            }
+          };
+        } catch (e) {}
+      }
+
+      function computeSafeCorridorYawJS(handYawDeg) {
+        let bestOffset = 0;
+        let bestScore = -1e9;
+        for (let off = -40; off <= 40; off += 5) {
+          const rad = -(handYawDeg + off) * Math.PI / 180.0;
+          const dx = Math.cos(rad);
+          const dy = Math.sin(rad);
+          let freeDist = 2.5;
+          for (let d = 0.6; d <= 2.5; d += 0.15) {
+            const wx = STATE.userX + d * dx;
+            const wy = STATE.userY + d * dy;
+            let blocked = false;
+            if (STATE.scenario === 'stairs') {
+              if (wx >= 1.4 && wx <= 2.5 && wy >= -0.32 && wy <= 1.25) blocked = true;
+            } else if (STATE.scenario === 'ped') {
+              if (wy < -1.15 || Math.hypot(wx - 2.1, wy - 1.35) < 0.35) blocked = true;
+            } else if (STATE.scenario === 'glass') {
+              if (wx >= 1.42 && wx <= 1.72) blocked = true;
+            }
+            if (blocked) { freeDist = d; break; }
+          }
+          const score = freeDist - 0.012 * Math.abs(off);
+          if (score > bestScore) { bestScore = score; bestOffset = off; }
+        }
+        return bestOffset;
+      }
+
+      // ================= 7. 主闭环仿真帧 (50Hz 逻辑 + 渲染同步) =================
+      let lastFrameMs = performance.now();
+
+      function tickSimulation(nowMs) {
+        const dt = Math.min(0.08, (nowMs - lastFrameMs) / 1000.0);
+        lastFrameMs = nowMs;
+        STATE.simTime += dt;
+        const now = STATE.simTime;
+
+        if (STATE.gatewayConnected && STATE.liveSnapshot && Array.isArray(STATE.liveSnapshot.sectors)) {
+          const liveSecs = STATE.liveSnapshot.sectors.map(function (s) {
+            return {
+              terrain: s.terrain,
+              distM: s.dist_m,
+              u_t: s.u_t,
+              ttcRisk: s.ttc_risk,
+              minCpa: s.ttc_min_dist_m || 9.9
+            };
+          });
+          document.getElementById('val-hand-yaw').textContent =
+            (STATE.handYawDeg > 0 ? '+' : '') + STATE.handYawDeg + '°';
+          updateThreeSceneAndHUD(liveSecs, STATE.liveSnapshot.ts || now, STATE.liveSnapshot.memory_age_sec);
+          drawOscilloscope();
+          requestAnimationFrame(tickSimulation);
+          return;
+        }
+
+        if (!STATE.headTurnedAway) {
+          STATE.lastObservedTime = now;
+        }
+
+        // 自动扫掠手势演示
+        if (STATE.autoSweep) {
+          STATE.handYawDeg = Math.round(36 * Math.sin(now * 1.45));
+          document.getElementById('slider-hand-yaw').value = String(STATE.handYawDeg);
+        }
+        document.getElementById('val-hand-yaw').textContent =
+          (STATE.handYawDeg > 0 ? '+' : '') + STATE.handYawDeg + '°';
+
+        // 动态行人循环横穿更新
+        if (STATE.scenario === 'ped') {
+          dynamicGroup.visible = true;
+          STATE.pedX += STATE.pedVx * dt;
+          STATE.pedY += STATE.pedVy * dt;
+          if (STATE.pedY < -1.45) {
+            STATE.pedX = 2.25;
+            STATE.pedY = 1.55;
+          }
+          pedMesh.position.set(STATE.pedX, STATE.pedY, 0.45);
+          pedCone.position.set(STATE.pedX + STATE.pedVx * 0.9, STATE.pedY + STATE.pedVy * 0.9, 0.25);
+          pedCone.rotation.z = Math.atan2(STATE.pedVy, STATE.pedVx) - Math.PI / 2;
+        } else {
+          dynamicGroup.visible = false;
+        }
+
+        // 面包屑自动返航牵引平移演示
+        let steeringDeltaDeg = 0;
+        if (STATE.mode === 3 && STATE.breadcrumbs.length > 0) {
+          const idx = Math.max(0, Math.min(STATE.returnCursor, STATE.breadcrumbs.length - 1));
+          const target = STATE.breadcrumbs[idx];
+          const vx = target.x - STATE.userX;
+          const vy = target.y - STATE.userY;
+          const dist = Math.hypot(vx, vy);
+          if (dist < 0.22 && STATE.returnCursor > 0) {
+            STATE.returnCursor--;
+          } else if (dist < 0.15 && STATE.returnCursor === 0) {
+            STATE.mode = 0;
+            showToast('已沿安全面包屑走廊退回起点，自动切回静默巡航');
+          } else {
+            // 牵引用户缓慢退回并计算引导角
+            STATE.userX += (vx / Math.max(0.01, dist)) * dt * 0.55;
+            STATE.userY += (vy / Math.max(0.01, dist)) * dt * 0.55;
+            const tgtDeg = -(Math.atan2(vy, vx) * 180 / Math.PI);
+            steeringDeltaDeg = STATE.handYawDeg - tgtDeg;
+          }
+        } else if (STATE.mode === 2 && STATE.magnetTarget) {
+          magnetMesh.visible = true;
+          magnetMesh.position.set(STATE.magnetTarget.x, STATE.magnetTarget.y, 0.72);
+          magnetMesh.rotation.y = now * 3.0;
+          const vx = STATE.magnetTarget.x - STATE.userX;
+          const vy = STATE.magnetTarget.y - STATE.userY;
+          const tgtScreenDeg = -(Math.atan2(vy, vx) * 180 / Math.PI);
+          steeringDeltaDeg = STATE.handYawDeg - tgtScreenDeg;
+        } else {
+          magnetMesh.visible = false;
+          // 巡航偏航计算：正值表示净空走廊在左侧
+          steeringDeltaDeg = -computeSafeCorridorYawJS(STATE.handYawDeg);
+        }
+
+        // 三扇区射线采样与四态编码
+        const sectors = [
+          querySectorWorld(-1, STATE.handYawDeg, now),
+          querySectorWorld(0, STATE.handYawDeg, now),
+          querySectorWorld(1, STATE.handYawDeg, now)
+        ];
+
+        const rtp = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+        let tremorMask = 0;
+
+        // 检查是否处于 300ms 硬件断连看门狗注入测试中
+        if (STATE.watchdogActive) {
+          const elapsedMs = (now - STATE.watchdogStartTime) * 1000.0;
+          let alertLevel = 0;
+          if (elapsedMs >= 300 && elapsedMs < 460) alertLevel = 98;
+          else if (elapsedMs >= 530 && elapsedMs < 610) alertLevel = 98;
+          else if (elapsedMs >= 680 && elapsedMs < 840) alertLevel = 98;
+          else if (elapsedMs >= 1350) {
+            STATE.watchdogActive = false;
+            document.getElementById('badge-link-state').textContent = '50Hz UDP 恢复 · 34.0ms';
+            document.getElementById('badge-link-state').className =
+              'px-2 py-0.5 text-xs rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 mono';
+          }
+          for (let s = 0; s < 3; s++) {
+            rtp[s] = alertLevel;
+            rtp[s + 6] = alertLevel;
+          }
+        } else if (STATE.mode === 4 && STATE.calibWizard.active) {
+          // TW_MODE_CALIB 30秒自适应皮肤敏感度探测脉冲
+          const calGate = ((now % 0.65) < 0.28) ? 1.0 : 0.0;
+          const col = STATE.calibWizard.colIdx;
+          const outAmp = Math.round(STATE.calibWizard.probeAmp * calGate);
+          rtp[col] = outAmp;
+          rtp[col + 6] = outAmp;
+        } else {
+          const gate9Hz = (Math.floor(now * 18) % 2 === 0) ? 1.0 : 0.0;
+          const tMod = now % 0.35;
+          const gateDouble = (tMod < 0.07 || (tMod >= 0.12 && tMod < 0.19)) ? 1.0 : 0.0;
+          const gateNudge = ((now % 0.48) < 0.11) ? 1.0 : 0.0;
+
+          for (let col = 0; col < 3; col++) {
+            const q = sectors[col];
+            const farIdx = col;
+            const nearIdx = col + 6;
+
+            // 1. TrustGuard 一票否决
+            if (q.u_t >= STATE.calib.uThresh) {
+              const a = applyGain(col, 56 * gate9Hz);
+              rtp[nearIdx] = a;
+              rtp[farIdx] = a;
+              tremorMask |= (1 << col);
+              continue;
+            }
+
+            const urgent = q.ttcRisk || ((q.terrain === 'STEP_UP' || q.terrain === 'OBSTACLE') && q.distM <= 1.35);
+
+            // 2. 静默巡航态
+            if (STATE.mode === 0 && !urgent) {
+              if (steeringDeltaDeg > 12 && col === 0) {
+                rtp[nearIdx] = applyGain(0, 70 * gateNudge);
+              } else if (steeringDeltaDeg < -12 && col === 2) {
+                rtp[nearIdx] = applyGain(2, 70 * gateNudge);
+              }
+              continue;
+            }
+
+            // 3. 语音微目标磁吸 / 面包屑返航牵引
+            if ((STATE.mode === 2 || STATE.mode === 3) && !urgent) {
+              if (Math.abs(steeringDeltaDeg) <= 8.0) {
+                if (col === 1) {
+                  const lockPulse = ((now % 0.55) < 0.08) ? 1.0 : 0.0;
+                  const a = applyGain(1, 108 * lockPulse);
+                  rtp[nearIdx] = a;
+                  rtp[farIdx] = a;
+                }
+              } else if (steeringDeltaDeg > 8.0 && col === 0) {
+                rtp[nearIdx] = applyGain(0, 86 * gateNudge);
+                rtp[farIdx] = applyGain(0, 58 * gateNudge);
+              } else if (steeringDeltaDeg < -8.0 && col === 2) {
+                rtp[nearIdx] = applyGain(2, 86 * gateNudge);
+                rtp[farIdx] = applyGain(2, 58 * gateNudge);
+              }
+              continue;
+            }
+
+            // 4. 停步摸图态或紧急避险
+            if (q.terrain === 'STEP_UP' || q.terrain === 'OBSTACLE' || q.ttcRisk) {
+              const pair = interpolatePair(col, 118 * gateDouble, q.distM);
+              rtp[nearIdx] = pair[0];
+              rtp[farIdx] = pair[1];
+            } else if (q.terrain === 'RAMP') {
+              const sweep = (now * 1.6) % 1.0;
+              const pair = interpolatePair(col, 96 * (0.55 + 0.45 * sweep), 0.8 + sweep * 1.7);
+              rtp[nearIdx] = pair[0];
+              rtp[farIdx] = pair[1];
+            }
+          }
+        }
+
+        // 若开启 3x3 全阵列对比，计算中排插值均值
+        if (STATE.array3x3) {
+          for (let c = 0; c < 3; c++) {
+            rtp[c + 3] = Math.round((rtp[c] + rtp[c + 6]) * 0.5);
+          }
+        }
+
+        STATE.rtp9 = rtp;
+        STATE.tremorMask = tremorMask;
+        STATE.oscHistory.push(rtp.slice());
+        if (STATE.oscHistory.length > 130) STATE.oscHistory.shift();
+
+        updateAudioAmplitudes(rtp);
+        updateThreeSceneAndHUD(sectors, now);
+        drawOscilloscope();
+        requestAnimationFrame(tickSimulation);
+      }
+
+      function updateThreeSceneAndHUD(sectors, now, overrideMemAge) {
+        userMesh.position.set(STATE.userX, STATE.userY, 0.43);
+
+        // 更新三束手背射线颜色与终点
+        for (let i = 0; i < 3; i++) {
+          const colOffset = i - 1;
+          const deg = -(STATE.handYawDeg + colOffset * 25.0);
+          const rad = deg * Math.PI / 180.0;
+          const d = sectors[i].distM;
+          const posAttr = rayLines[i].geometry.attributes.position;
+          posAttr.setXYZ(0, STATE.userX, STATE.userY, 0.58);
+          posAttr.setXYZ(1, STATE.userX + d * Math.cos(rad), STATE.userY + d * Math.sin(rad), 0.12);
+          posAttr.needsUpdate = true;
+
+          let hexColor = 0x10b981;
+          if (sectors[i].u_t >= STATE.calib.uThresh) hexColor = 0xf59e0b;
+          else if (sectors[i].ttcRisk || sectors[i].terrain === 'STEP_UP' || sectors[i].terrain === 'STEP_DOWN' || sectors[i].terrain === 'OBSTACLE') hexColor = 0xf43f5e;
+          else if (sectors[i].terrain === 'RAMP') hexColor = 0x22d3ee;
+          rayLines[i].material.color.setHex(hexColor);
+        }
+
+        // 围绕用户的轨道相机
+        camera.position.set(
+          STATE.userX + camRadius * Math.sin(camOrbitPhi) * Math.cos(camOrbitTheta),
+          STATE.userY + camRadius * Math.sin(camOrbitPhi) * Math.sin(camOrbitTheta),
+          camRadius * Math.cos(camOrbitPhi)
+        );
+        camera.lookAt(STATE.userX + 1.1, STATE.userY, 0.25);
+        renderer.render(scene, camera);
+
+        // 更新手背 SVG 发光圈与数值
+        for (let slot = 0; slot < 9; slot++) {
+          const amp = STATE.rtp9[slot];
+          const glow = document.getElementById('glow-' + slot);
+          const txt = document.getElementById('txt-amp-' + slot);
+          if (glow) {
+            const colIdx = slot % 3;
+            const isTremor = (STATE.tremorMask & (1 << colIdx)) !== 0;
+            glow.setAttribute('fill', isTremor ? '#f59e0b' : (amp > 85 ? '#f43f5e' : '#38bdf8'));
+            glow.setAttribute('fill-opacity', (0.06 + (amp / 127.0) * 0.78).toFixed(2));
+            glow.setAttribute('r', String(12 + (amp / 127.0) * 8));
+          }
+          if (txt) {
+            if (slot >= 3 && slot <= 5 && !STATE.array3x3) {
+              txt.textContent = '虚';
+            } else {
+              txt.textContent = String(amp);
+            }
+          }
+        }
+
+        // 更新扇区文本卡片
+        const names = { CLEAR: '畅通静默', RAMP: '连续缓坡 9.5°', STEP_UP: '离散上台阶', STEP_DOWN: '下台阶落差', OBSTACLE: '立柱硬障碍' };
+        for (let c = 0; c < 3; c++) {
+          const q = sectors[c];
+          document.getElementById('sec-u-' + c).textContent = 'u=' + q.u_t.toFixed(2);
+          const descEl = document.getElementById('sec-desc-' + c);
+          if (q.u_t >= STATE.calib.uThresh) {
+            descEl.textContent = '9Hz 盲区微颤(伸白杖)';
+            descEl.className = 'font-semibold text-amber-300 mt-0.5';
+          } else if (q.ttcRisk) {
+            descEl.textContent = '2s 交汇预警 d=' + q.minCpa.toFixed(2) + 'm';
+            descEl.className = 'font-semibold text-rose-400 mt-0.5';
+          } else {
+            descEl.textContent = (names[q.terrain] || q.terrain) + (q.terrain !== 'CLEAR' ? ' ' + q.distM.toFixed(1) + 'm' : '');
+            descEl.className = 'font-semibold mt-0.5 ' + (
+              q.terrain === 'CLEAR' ? 'text-emerald-300' :
+              q.terrain === 'RAMP' ? 'text-cyan-300' : 'text-rose-300'
+            );
+          }
+        }
+
+        // 更新 HUD 药丸与真实小端序 20-Byte 二进制帧
+        const modeLabels = [
+          '模式：CRUISE 静默虚拟盲道 (走正零震动)',
+          '模式：PROBE 停步抬手主动摸地形',
+          '模式：VOICE_MAGNET 微目标触觉磁吸',
+          '模式：RETURN 空间面包屑逆向返航',
+          '模式：CALIB 30秒自适应皮肤阈值校准'
+        ];
+        document.getElementById('hud-mode-pill').textContent = modeLabels[STATE.mode] || modeLabels[0];
+
+        const memAge = (typeof overrideMemAge === 'number') ? overrideMemAge : Math.max(0.0, now - STATE.lastObservedTime);
+        const memEl = document.getElementById('hud-memory-pill');
+        memEl.textContent = '记忆保鲜：' + memAge.toFixed(1) + 's / ' + STATE.calib.tau0Sec.toFixed(1) + 's';
+        memEl.className = 'px-2.5 py-1 rounded-md text-xs border mono backdrop-blur ' + (
+          memAge > STATE.calib.tau0Sec ? 'bg-amber-950/80 text-amber-300 border-amber-500/50' : 'bg-slate-900/80 text-emerald-300 border-slate-700'
+        );
+
+        if (!STATE.gatewayConnected) {
+          STATE.seq = (STATE.seq + 1) & 0xFF;
+          const pkt = [
+            0x55, 0xAA,
+            STATE.seq,
+            STATE.mode,
+            STATE.rtp9[0], STATE.rtp9[1], STATE.rtp9[2],
+            STATE.rtp9[3], STATE.rtp9[4], STATE.rtp9[5],
+            STATE.rtp9[6], STATE.rtp9[7], STATE.rtp9[8],
+            STATE.tremorMask, 0x00, 0x00, 0x00, 0x00, 0x00
+          ];
+          const crc = crc8Poly07(pkt);
+          const wireBytes = pkt.concat([crc]);
+          document.getElementById('hex-packet-box').textContent = wireBytes
+            .map(function (b) { return b.toString(16).toUpperCase().padStart(2, '0'); })
+            .join(' ');
+        }
+      }
+
+      // ================= 8. 交互事件绑定 =================
+      function switchMainTab(tab) {
+        STATE.activeTab = tab;
+        ['twin', 'calib', 'hw'].forEach(function (t) {
+          const sec = document.getElementById('view-' + t);
+          const btn = document.getElementById('nav-' + t);
+          if (t === tab) {
+            sec.classList.remove('hidden');
+            btn.classList.add('tab-active');
+          } else {
+            sec.classList.add('hidden');
+            btn.classList.remove('tab-active');
+          }
+        });
+        if (tab === 'twin') resizeThree();
+        if (tab === 'calib') syncCalibJsonBox();
+      }
+
+      document.getElementById('nav-twin').addEventListener('click', function () { switchMainTab('twin'); });
+      document.getElementById('nav-calib').addEventListener('click', function () { switchMainTab('calib'); });
+      document.getElementById('nav-hw').addEventListener('click', function () { switchMainTab('hw'); });
+
+      document.getElementById('btn-gateway-toggle').addEventListener('click', function () {
+        if (STATE.gatewayConnected && STATE.ws) {
+          STATE.ws.close();
+        } else {
+          connectGatewayWS(false);
+        }
+      });
+
+      function selectScenario(scen) {
+        STATE.scenario = scen;
+        STATE.userX = 0.0;
+        STATE.userY = 0.0;
+        STATE.breadcrumbs = [{ x: 0.0, y: 0.0 }];
+        STATE.magnetTarget = null;
+        document.getElementById('hud-voice-bubble').classList.add('hidden');
+
+        ['stairs', 'ped', 'glass'].forEach(function (s) {
+          const b = document.getElementById('btn-scen-' + s);
+          if (s === scen) b.classList.add('scen-active');
+          else b.classList.remove('scen-active');
+        });
+        rebuildScenarioVoxels();
+        sendGatewayCmd({ type: 'set_scenario', scenario: scen });
+      }
+
+      document.getElementById('btn-scen-stairs').addEventListener('click', function () {
+        selectScenario('stairs');
+        showToast('已载入工况一：拖动滑块向右扫至 +30° 即可摸到连续无障碍坡道流水波');
+      });
+      document.getElementById('btn-scen-ped').addEventListener('click', function () {
+        selectScenario('ped');
+        showToast('已载入工况二：走正零震动，左前横穿行人进入 2.0s 碰撞锥时提前触发预警');
+      });
+      document.getElementById('btn-scen-glass').addEventListener('click', function () {
+        selectScenario('glass');
+        showToast('已载入工况三：红外回波跌至 0.16，TrustGuard 强制输出 9Hz 盲区沙沙微颤');
+      });
+
+      document.getElementById('slider-hand-yaw').addEventListener('input', function (e) {
+        STATE.autoSweep = false;
+        STATE.handYawDeg = parseInt(e.target.value, 10) || 0;
+        sendGatewayCmd({ type: 'set_hand_yaw', yaw_deg: STATE.handYawDeg });
+      });
+
+      document.getElementById('btn-auto-sweep').addEventListener('click', function () {
+        STATE.autoSweep = !STATE.autoSweep;
+        if (STATE.mode === 0) STATE.mode = 1;
+        sendGatewayCmd({ type: 'set_auto_sweep', enabled: STATE.autoSweep });
+        showToast(STATE.autoSweep ? '已开启手掌自动左右扫掠摸图' : '已切换为手动滑块控制');
+      });
+
+      function moveUser(dx, dy) {
+        if (sendGatewayCmd({ type: 'move_user', dx: dx, dy: dy })) return;
+        STATE.userX = Math.max(-1.2, Math.min(2.3, STATE.userX + dx));
+        STATE.userY = Math.max(-1.4, Math.min(1.4, STATE.userY + dy));
+        if (STATE.mode === 1) STATE.mode = 0; // 迈步自动回静默巡航
+        const last = STATE.breadcrumbs[STATE.breadcrumbs.length - 1];
+        if (Math.hypot(STATE.userX - last.x, STATE.userY - last.y) >= 0.45) {
+          STATE.breadcrumbs.push({ x: STATE.userX, y: STATE.userY });
+          if (STATE.breadcrumbs.length > 300) STATE.breadcrumbs.shift();
+          rebuildBreadcrumbMeshes();
+        }
+      }
+
+      document.getElementById('btn-move-fwd').addEventListener('click', function () { moveUser(0.42, 0); });
+      document.getElementById('btn-move-left').addEventListener('click', function () { moveUser(0.15, 0.35); });
+      document.getElementById('btn-move-right').addEventListener('click', function () { moveUser(0.15, -0.35); });
+      document.getElementById('btn-reset-pos').addEventListener('click', function () {
+        if (sendGatewayCmd({ type: 'reset_pos' })) return;
+        STATE.userX = 0;
+        STATE.userY = 0;
+        STATE.breadcrumbs = [{ x: 0, y: 0 }];
+        STATE.mode = (STATE.scenario === 'stairs') ? 1 : 0;
+        rebuildBreadcrumbMeshes();
+      });
+
+      window.addEventListener('keydown', function (e) {
+        if (STATE.activeTab !== 'twin' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
+        const k = e.key.toLowerCase();
+        if (k === 'w') moveUser(0.32, 0);
+        else if (k === 's') moveUser(-0.32, 0);
+        else if (k === 'a') moveUser(0, 0.32);
+        else if (k === 'd') moveUser(0, -0.32);
+      });
+
+      document.getElementById('chk-head-turn').addEventListener('change', function (e) {
+        STATE.headTurnedAway = e.target.checked;
+        sendGatewayCmd({ type: 'set_head_turn', turned_away: STATE.headTurnedAway });
+        showToast(STATE.headTurnedAway
+          ? '相机已扭头移开视线：前 3.0s 世界记忆完整保留，约 4.8s 后超期自动转 9Hz 微颤'
+          : '相机已恢复正前实时点云刷新');
+      });
+
+      // 食指盲操键与十字极简语音问答
+      document.getElementById('btn-idx-single').addEventListener('click', function () {
+        STATE.handYawDeg = 0;
+        STATE.autoSweep = false;
+        STATE.magnetTarget = null;
+        STATE.mode = 0;
+        document.getElementById('slider-hand-yaw').value = '0';
+        document.getElementById('hud-voice-bubble').classList.add('hidden');
+        sendGatewayCmd({ type: 'button_event', btn_event: 1 });
+        sendGatewayCmd({ type: 'set_hand_yaw', yaw_deg: 0 });
+        showToast('单击确认：手背零位航向已对齐并恢复静默巡航');
+      });
+
+      document.getElementById('btn-idx-double').addEventListener('click', function () {
+        if (sendGatewayCmd({ type: 'button_event', btn_event: 2 })) {
+          showToast('双击激活：Python 网关空间面包屑逆向返航中');
+          return;
+        }
+        if (STATE.breadcrumbs.length < 2) {
+          STATE.userX = 1.1;
+          STATE.userY = -0.7;
+          STATE.breadcrumbs = [{ x: 0, y: 0 }, { x: 0.55, y: -0.35 }, { x: 1.1, y: -0.7 }];
+          rebuildBreadcrumbMeshes();
+        }
+        STATE.returnCursor = STATE.breadcrumbs.length - 2;
+        STATE.mode = 3;
+        showToast('双击激活：沿空间面包屑走廊逆向触觉牵引返航中');
+      });
+
+      function triggerShortVoiceMagnet(reply10Char, targetObj) {
+        const bubble = document.getElementById('hud-voice-bubble');
+        bubble.textContent = '十字短语音：“' + reply10Char + '”';
+        bubble.classList.remove('hidden');
+        if (targetObj) {
+          STATE.magnetTarget = targetObj;
+          STATE.mode = 2;
+        }
+        if ('speechSynthesis' in window && STATE.audioEnabled) {
+          try {
+            window.speechSynthesis.cancel();
+            const u = new SpeechSynthesisUtterance(reply10Char);
+            u.lang = 'zh-CN';
+            u.rate = 1.15;
+            window.speechSynthesis.speak(u);
+          } catch (err) {}
+        }
+      }
+
+      document.getElementById('btn-voice-ramp').addEventListener('click', function () {
+        if (STATE.scenario !== 'stairs') selectScenario('stairs');
+        if (!sendGatewayCmd({ type: 'voice_query', query: '找无障碍坡道' })) {
+          triggerShortVoiceMagnet('右偏三十度缓坡', { x: 1.65, y: -0.95, label: 'ramp' });
+        }
+        showToast('已钉入坡道 3D 锚点：向右拖动滑块至 +30° 可感受到中心锁定脉冲');
+      });
+
+      document.getElementById('btn-voice-handle').addEventListener('click', function () {
+        if (STATE.scenario !== 'glass') selectScenario('glass');
+        if (!sendGatewayCmd({ type: 'voice_query', query: '找门把手' })) {
+          triggerShortVoiceMagnet('玻璃门把手在右', { x: 1.48, y: -0.45, label: 'handle' });
+        }
+        showToast('已钉入门把手 3D 锚点：向右微倾至 +17° 触发中心吸附脉冲');
+      });
+
+      document.getElementById('btn-voice-what').addEventListener('click', function () {
+        if (sendGatewayCmd({ type: 'voice_query', query: '前面挡路是啥' })) return;
+        const msg = STATE.scenario === 'stairs' ? '三级台阶右绕坡道'
+          : (STATE.scenario === 'ped' ? '左前行人斜穿慢行' : '透明玻璃门伸杖探');
+        triggerShortVoiceMagnet(msg, null);
+      });
+
+      document.getElementById('btn-array-toggle').addEventListener('click', function (e) {
+        STATE.array3x3 = !STATE.array3x3;
+        document.getElementById('row-mid-group').setAttribute('opacity', STATE.array3x3 ? '1.0' : '0.35');
+        e.currentTarget.textContent = STATE.array3x3 ? '当前: 3×3 九路对比' : '当前: 2×3 六路黄金阵';
+      });
+
+      document.getElementById('btn-audio-toggle').addEventListener('click', function () {
+        initWebAudio();
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        STATE.audioEnabled = !STATE.audioEnabled;
+        document.getElementById('audio-dot').className = 'w-2 h-2 rounded-full ' + (STATE.audioEnabled ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500');
+        document.getElementById('audio-label').textContent = STATE.audioEnabled ? '180Hz 谐振监听开启中' : '开启 180Hz 谐振听觉监听';
+      });
+
+      document.getElementById('btn-watchdog-test').addEventListener('click', function () {
+        if (sendGatewayCmd({ type: 'watchdog_test', duration_sec: 1.4 })) {
+          showToast('已向 Python 网关注入 1.4s UDP 断流，真实/虚拟手套将在 300ms 后触发告警');
+          return;
+        }
+        STATE.watchdogActive = true;
+        STATE.watchdogStartTime = STATE.simTime;
+        const badge = document.getElementById('badge-link-state');
+        badge.textContent = 'UDP 断流 >300ms · 硬件看门狗告警';
+        badge.className = 'px-2 py-0.5 text-xs rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/50 mono';
+        showToast('已模拟上位机断流：300ms 后本地固件触发“长—短—长”告警并强制归零静默');
+      });
+
+      // ================= 9. 校准页双向绑定与 30s 校准向导 =================
+      function pushCalibToGateway() {
+        const body = {
+          u_thresh: STATE.calib.uThresh,
+          tau_0_sec: STATE.calib.tau0Sec,
+          gain_left: STATE.calib.gainLeft,
+          gain_center: STATE.calib.gainCenter,
+          gain_right: STATE.calib.gainRight,
+          min_floor_rtp: STATE.calib.minFloorRtp
+        };
+        sendGatewayCmd({ type: 'calib_update', calibration: body });
+      }
+
+      function syncCalibJsonBox() {
+        const area = document.getElementById('calib-json-area');
+        area.value = JSON.stringify({
+          u_thresh: STATE.calib.uThresh,
+          tau_0_sec: STATE.calib.tau0Sec,
+          gain_left: STATE.calib.gainLeft,
+          gain_center: STATE.calib.gainCenter,
+          gain_right: STATE.calib.gainRight,
+          min_floor_rtp: STATE.calib.minFloorRtp
+        }, null, 2);
+      }
+
+      function bindSlider(id, lblId, key, fmt) {
+        const el = document.getElementById(id);
+        el.addEventListener('input', function () {
+          const v = parseFloat(el.value);
+          STATE.calib[key] = v;
+          document.getElementById(lblId).textContent = fmt(v);
+          syncCalibJsonBox();
+          pushCalibToGateway();
+        });
+      }
+
+      bindSlider('sld-gain-l', 'lbl-gain-l', 'gainLeft', function (v) { return v.toFixed(2) + 'x'; });
+      bindSlider('sld-gain-c', 'lbl-gain-c', 'gainCenter', function (v) { return v.toFixed(2) + 'x'; });
+      bindSlider('sld-gain-r', 'lbl-gain-r', 'gainRight', function (v) { return v.toFixed(2) + 'x'; });
+      bindSlider('sld-floor-rtp', 'lbl-floor-rtp', 'minFloorRtp', function (v) { return String(Math.round(v)); });
+      bindSlider('sld-u-th', 'lbl-u-th', 'uThresh', function (v) { return v.toFixed(2); });
+      bindSlider('sld-tau0', 'lbl-tau0', 'tau0Sec', function (v) { return v.toFixed(1) + ' s'; });
+
+      function runOfflineWizardStep(action) {
+        const w = STATE.calibWizard;
+        if (action === 'start') {
+          w.active = true;
+          w.colIdx = 0;
+          w.probeAmp = 12;
+          w.thresholds = [18, 18, 18];
+          STATE.mode = 4;
+          updateWizardUI({ active: true, colIdx: 0, probeAmp: 12 });
+          return;
+        }
+        if (action === 'cancel') {
+          w.active = false;
+          STATE.mode = 0;
+          updateWizardUI({ active: false, completed: false });
+          return;
+        }
+        if (!w.active) return;
+        if (action === 'too_weak') w.probeAmp = Math.min(48, w.probeAmp + 4);
+        else if (action === 'too_strong') w.probeAmp = Math.max(6, w.probeAmp - 4);
+        else if (action === 'felt') {
+          w.thresholds[w.colIdx] = w.probeAmp;
+          w.colIdx += 1;
+          if (w.colIdx >= 3) {
+            w.active = false;
+            STATE.mode = 0;
+            const meanTh = (w.thresholds[0] + w.thresholds[1] + w.thresholds[2]) / 3.0;
+            STATE.calib.minFloorRtp = Math.max(6, Math.min(42, Math.min.apply(null, w.thresholds)));
+            STATE.calib.gainLeft = parseFloat(Math.max(0.65, Math.min(1.5, w.thresholds[0] / Math.max(10, meanTh))).toFixed(2));
+            STATE.calib.gainCenter = parseFloat(Math.max(0.65, Math.min(1.5, w.thresholds[1] / Math.max(10, meanTh))).toFixed(2));
+            STATE.calib.gainRight = parseFloat(Math.max(0.65, Math.min(1.5, w.thresholds[2] / Math.max(10, meanTh))).toFixed(2));
+            syncCalibSlidersFromState();
+            updateWizardUI({ active: false, completed: true });
+            showToast('30s 三列阶梯校准完成，已自动写入左右增益与底噪阈值');
+            return;
+          }
+          w.probeAmp = 12;
+        }
+        updateWizardUI(w);
+      }
+
+      function dispatchWizard(action) {
+        if (!sendGatewayCmd({ type: 'calib_wizard', action: action })) {
+          runOfflineWizardStep(action);
+        }
+      }
+      document.getElementById('btn-wiz-start').addEventListener('click', function () { dispatchWizard('start'); });
+      document.getElementById('btn-wiz-weak').addEventListener('click', function () { dispatchWizard('too_weak'); });
+      document.getElementById('btn-wiz-felt').addEventListener('click', function () { dispatchWizard('felt'); });
+      document.getElementById('btn-wiz-strong').addEventListener('click', function () { dispatchWizard('too_strong'); });
+      document.getElementById('btn-wiz-cancel').addEventListener('click', function () { dispatchWizard('cancel'); });
+
+      document.getElementById('btn-calib-preset-reset').addEventListener('click', function () {
+        STATE.calib = { gainLeft: 1.0, gainCenter: 1.0, gainRight: 1.0, minFloorRtp: 18, uThresh: 0.45, tau0Sec: 3.0 };
+        syncCalibSlidersFromState();
+        pushCalibToGateway();
+        showToast('已恢复标准校准参数');
+      });
+
+      document.getElementById('btn-copy-calib').addEventListener('click', function () {
+        const area = document.getElementById('calib-json-area');
+        area.select();
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(area.value).then(function () {
+              showToast('校准配置 JSON 已复制');
+            }).catch(function () {
+              document.execCommand('copy');
+              showToast('校准配置 JSON 已复制');
+            });
+          } else {
+            document.execCommand('copy');
+            showToast('校准配置 JSON 已复制');
+          }
+        } catch (e) {
+          showToast('请直接按 Ctrl+C 复制选中内容');
+        }
+      });
+
+      document.getElementById('btn-apply-json').addEventListener('click', function () {
+        try {
+          const parsed = JSON.parse(document.getElementById('calib-json-area').value);
+          if (typeof parsed.u_thresh === 'number') STATE.calib.uThresh = Math.max(0.25, Math.min(0.75, parsed.u_thresh));
+          if (typeof parsed.tau_0_sec === 'number') STATE.calib.tau0Sec = Math.max(1.0, Math.min(6.0, parsed.tau_0_sec));
+          if (typeof parsed.gain_left === 'number') STATE.calib.gainLeft = Math.max(0.6, Math.min(1.5, parsed.gain_left));
+          if (typeof parsed.gain_center === 'number') STATE.calib.gainCenter = Math.max(0.6, Math.min(1.5, parsed.gain_center));
+          if (typeof parsed.gain_right === 'number') STATE.calib.gainRight = Math.max(0.6, Math.min(1.5, parsed.gain_right));
+          if (typeof parsed.min_floor_rtp === 'number') STATE.calib.minFloorRtp = Math.max(0, Math.min(45, Math.round(parsed.min_floor_rtp)));
+          syncCalibSlidersFromState();
+          pushCalibToGateway();
+          showToast('已将 JSON 参数同步应用至三维世界引擎');
+        } catch (err) {
+          showToast('JSON 格式解析失败，请检查括号与逗号');
+        }
+      });
+
+      // ================= 10. 硬件核对表与 5:00 舞台计时器 =================
+      function renderHwChecklist() {
+        const box = document.getElementById('hw-checklist-box');
+        box.innerHTML = '';
+        let doneCount = 0;
+        BOM_CHECKS.forEach(function (item) {
+          const isChecked = Boolean(checkedMap[item.id]);
+          if (isChecked) doneCount++;
+          const row = document.createElement('label');
+          row.className = 'flex items-center gap-2.5 p-2 rounded-lg bg-slate-900/70 border border-slate-800 cursor-pointer text-xs hover:border-slate-700';
+          const cb = document.createElement('input');
+          cb.type = 'checkbox';
+          cb.checked = isChecked;
+          cb.className = 'rounded border-slate-600 bg-slate-800 text-sky-500';
+          cb.addEventListener('change', function () {
+            checkedMap[item.id] = cb.checked;
+            try {
+              localStorage.setItem('tw_bom_checks_v1', JSON.stringify(checkedMap));
+            } catch (e) {}
+            renderHwChecklist();
+          });
+          const span = document.createElement('span');
+          span.textContent = item.text;
+          span.className = isChecked ? 'line-through text-slate-500' : 'text-slate-200';
+          row.appendChild(cb);
+          row.appendChild(span);
+          box.appendChild(row);
+        });
+        document.getElementById('bom-progress-badge').textContent = '联调进度 ' + doneCount + '/' + BOM_CHECKS.length;
+      }
+
+      let stageInterval = null;
+      function updateTimerDisplay() {
+        const m = Math.floor(STATE.timerRemainingSec / 60);
+        const s = STATE.timerRemainingSec % 60;
+        document.getElementById('stage-timer-readout').textContent =
+          String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+      }
+
+      document.getElementById('btn-timer-start').addEventListener('click', function () {
+        STATE.timerRunning = !STATE.timerRunning;
+        if (stageInterval) {
+          clearInterval(stageInterval);
+          stageInterval = null;
+        }
+        if (STATE.timerRunning) {
+          stageInterval = setInterval(function () {
+            if (STATE.timerRemainingSec > 0) {
+              STATE.timerRemainingSec--;
+              updateTimerDisplay();
+            } else {
+              STATE.timerRunning = false;
+              clearInterval(stageInterval);
+              stageInterval = null;
+              showToast('5 分钟路演计时结束！');
+            }
+          }, 1000);
+        }
+      });
+
+      document.getElementById('btn-timer-reset').addEventListener('click', function () {
+        STATE.timerRunning = false;
+        if (stageInterval) {
+          clearInterval(stageInterval);
+          stageInterval = null;
+        }
+        STATE.timerRemainingSec = 300;
+        updateTimerDisplay();
+      });
+
+      // ================= 启动初始化 =================
+      if (window.lucide && window.lucide.createIcons) {
+        window.lucide.createIcons();
+      }
+      renderHwChecklist();
+      syncCalibJsonBox();
+      resizeThree();
+      rebuildScenarioVoxels();
+      if (window.location && window.location.protocol && window.location.protocol.indexOf('http') === 0) {
+        connectGatewayWS(true);
+      }
+      requestAnimationFrame(tickSimulation);
+    })();
+  </script>
+</body>
+</html>
