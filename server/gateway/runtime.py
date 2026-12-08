@@ -188,6 +188,7 @@ class TouchWorldRuntimeEngine:
         self.user_pos = np.array([0.0, 0.0, 0.0], dtype=np.float64)
         self.set_hand_yaw_deg(0.0)
         self.fsm.magnet_target = None
+        self.fsm._hover_since = None
         self.fsm.mode = InteractionMode.PROBE if scenario == "stairs" else InteractionMode.CRUISE
         self.head_turned_away = False
         self.last_observed_ts = now
@@ -209,6 +210,7 @@ class TouchWorldRuntimeEngine:
         self.user_pos[1] = float(max(-1.4, min(1.4, self.user_pos[1] + dy)))
         if self.fsm.mode == InteractionMode.PROBE:
             self.fsm.mode = InteractionMode.CRUISE
+            self.fsm._hover_since = None
         self.breadcrumbs.record_pose(self.user_pos, self.get_hand_yaw_rad(), now)
 
     def handle_button_event(self, btn_evt: int, now: float) -> str | None:

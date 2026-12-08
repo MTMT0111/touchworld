@@ -156,6 +156,7 @@ class TouchWorldModeFSM:
             if self.mode in (InteractionMode.VOICE_MAGNET, InteractionMode.RETURN, InteractionMode.CALIB):
                 self.mode = InteractionMode.CRUISE
                 self.magnet_target = None
+                self._hover_since = None
                 return "巡航恢复"
             self.yaw_zero_offset = current_raw_yaw
             return "正前已校准"
