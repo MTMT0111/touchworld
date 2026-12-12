@@ -43,6 +43,7 @@ flowchart LR
   - `benchmark_and_replay.py`：500 帧 P50/P95/P99 时延压测、JSONL 工况录制与确定性离线回放校验工具。
   - `virtual_glove.py`：虚拟 ESP32-S3 手套 UDP 仿真器（无真机硬件即可全链路联调 20B/24B 收发与 300 ms 看门狗）。
 - `tests/`：L1–L3 端到端自动化验证套件（协议对齐、反幻觉否决、跨视角持久记忆、CPA 避碰、P99 时延预算、双向 UDP 虚拟手套、HTTP/WS 网关与回放验证）。
+- `AGENTS.md` & `docs/handoff/`：面向 Codex 与协作者的完整交接中心（含 [实时交接状态总览](docs/handoff/00_HANDOFF_STATUS.md)、[竞品与V1审计](docs/handoff/01_COMPETITIVE_AND_AUDIT.md)、[V2四周重构架构](docs/handoff/02_V2_ARCHITECTURE_AND_ROADMAP.md)、[硬件BOM清单](docs/handoff/03_HARDWARE_BOM_AND_WIRING.md) 与 [Codex启动指令模板](docs/handoff/04_CODEX_PROMPT.md)）。
 
 ---
 
