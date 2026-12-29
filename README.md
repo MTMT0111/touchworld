@@ -4,6 +4,19 @@
 
 **当前为仿真原型。** 可以离线检查台阶、行人横穿和玻璃门场景中的触觉输出。尚未验证实机表现或真实出行效果。
 
+![离线回放台阶与斜坡场景。第 159 帧手部向左 19.8 度，下方显示远近两排的振幅。](docs/haptic-replay.png)
+
+### 离线查看触觉波形
+
+在仓库根目录用 Python 3.10+ 和 NumPy 运行以下命令。请为 HTML 选择新文件名。双击生成的 `stairs.html`，拖动时间轴或用方向键逐帧查看。页面包含整段回放数据，可断网使用。
+
+```bash
+python -m tools.benchmark_and_replay --scenario stairs --frames 500 --record stairs.jsonl
+python -m tools.benchmark_and_replay --replay stairs.jsonl --html stairs.html
+```
+
+六条波形对应[固件使用的槽位](firmware/src/main.cpp#L30) 0–2 和 6–8。页面同时显示其余三个槽位、手部偏航角、交互模式和微颤标志。红线标出与录制值不同的帧，点击「首处差异」可查看录制值和引擎复算值。回放有差异时仍会生成页面，命令返回 1。输入缺帧或格式错误时返回 2，不生成新页面。
+
 面向视障者前瞻出行（白杖探底前 0.8–3.0 m 决策真空）的软硬件全栈工程仓库，集成 **ESP32-S3 双硬件 I2C + 2×3 LRA 闭环触觉手套固件**、**Python 双尺度持久空间世界核（`WorldCore`）**、**一票否决反幻觉守护层（`TrustGuard`）**、**System-2 十字语义问答与 30 秒自适应校准引擎** 与 **数字孪生实时联调台（`TwinUI`）**。
 
 ---
@@ -44,7 +57,7 @@ flowchart LR
   - `gateway/runtime.py` & `twin_ws_server.py` & `standalone_server.py`：50 Hz 双向 UDP 引擎 + 15 Hz WebSocket/REST 孪生网关（支持 FastAPI+Uvicorn 或零第三方依赖纯标准库独立启动）。
 - `twin_ui/index.html`：Three.js 三维体素孪生工作台 + 2×3/3×3 手背热力图 + 6 路示波器 + 180 Hz Web Audio 听觉监听 + 30 秒交互校准向导（支持独立浏览器离线运行与连接 Python 网关实时同步双模式）。
 - `tools/`：
-  - `benchmark_and_replay.py`：500 帧 P50/P95/P99 时延压测、JSONL 工况录制与确定性离线回放校验工具。
+  - `benchmark_and_replay.py`：500 帧 P50/P95/P99 时延压测、JSONL 工况录制、离线回放与单文件 HTML 导出。
   - `virtual_glove.py`：虚拟 ESP32-S3 手套 UDP 仿真器（无真机硬件即可全链路联调 20B/24B 收发与 300 ms 看门狗）。
 - `tests/`：L1–L3 端到端自动化验证套件（协议对齐、反幻觉否决、跨视角持久记忆、CPA 避碰、P99 时延预算、双向 UDP 虚拟手套、HTTP/WS 网关与回放验证）。
 - `AGENTS.md` & `docs/handoff/`：面向 Codex 与协作者的完整交接中心（含 [实时交接状态总览](docs/handoff/00_HANDOFF_STATUS.md)、[竞品与V1审计](docs/handoff/01_COMPETITIVE_AND_AUDIT.md)、[V2四周重构架构](docs/handoff/02_V2_ARCHITECTURE_AND_ROADMAP.md)、[硬件BOM清单](docs/handoff/03_HARDWARE_BOM_AND_WIRING.md) 与 [Codex启动指令模板](docs/handoff/04_CODEX_PROMPT.md)）。

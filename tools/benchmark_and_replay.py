@@ -98,7 +98,10 @@ def record_scenario_session(
 
 
 def _finite_number(value: object) -> bool:
-    return type(value) in (int, float) and math.isfinite(value)
+    try:
+        return type(value) in (int, float) and math.isfinite(value)
+    except OverflowError:
+        return False
 
 
 def _read_frames(src: Path) -> list[dict]:
@@ -146,10 +149,29 @@ def _read_frames(src: Path) -> list[dict]:
     return frames
 
 
+def _write_viewer(path: Path, scenario: str, samples: list[dict]) -> None:
+    """Embed verified samples as inert JSON. Only the viewer template contains code."""
+    template = Path(__file__).with_name("replay_viewer.html.in").read_text(encoding="utf-8")
+    data = json.dumps(
+        {"scenario": scenario, "period": FRAME_PERIOD, "samples": samples},
+        allow_nan=False, separators=(",", ":"),
+    ).replace("<", "\\u003c")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("x", encoding="utf-8") as output:
+        output.write(template.replace("__SESSION_DATA__", data))
+
+
 def replay_session(
-    input_path: str | Path, real_time: bool = False, *, expected_frames: int | None = None
+    input_path: str | Path, real_time: bool = False, *,
+    expected_frames: int | None = None, html_path: str | Path | None = None,
 ) -> dict:
     """从 JSONL 回放录制的工况轨迹，复算引擎输出并统计一致性与耗时"""
+    viewer = Path(html_path) if html_path is not None else None
+    if viewer is not None:
+        if viewer.suffix.lower() != ".html":
+            raise ValueError("Viewer output must end in .html")
+        if viewer.exists() and viewer.samefile(input_path):
+            raise ValueError("Viewer output must differ from the recording")
     frames = _read_frames(Path(input_path))
     if expected_frames is not None and expected_frames != len(frames):
         raise ValueError(f"{input_path}: expected {expected_frames} frames, found {len(frames)}")
@@ -162,6 +184,7 @@ def replay_session(
     mismatched_frames = 0
     first_mismatch = None
     latencies_ms: list[float] = []
+    samples: list[dict] = []
 
     for index, rec in enumerate(frames, 1):
         now = float(rec["ts"])
@@ -187,9 +210,17 @@ def replay_session(
             mismatched_frames += 1
             if first_mismatch is None:
                 first_mismatch = {"frame": index, "ts": now, "differences": changed}
+        if viewer is not None:
+            samples.append({
+                "ts": now, "yaw": rec["hand_yaw_deg"],
+                **{key: snap[key] for key in OUTPUT_FIELDS},
+                "differences": changed,
+            })
         if real_time:
             time.sleep(FRAME_PERIOD)
 
+    if viewer is not None:
+        _write_viewer(viewer, frames[0]["scenario"], samples)
     return {
         "frames_replayed": len(frames),
         "modes_seen": sorted(modes_seen),
@@ -209,11 +240,14 @@ def main() -> None:
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--record", type=Path, help="Record scenario JSONL to path")
     action.add_argument("--replay", type=Path, help="Replay scenario JSONL from path")
+    parser.add_argument("--html", type=Path, help="Export a standalone replay viewer (requires --replay)")
     parser.add_argument("--realtime", action="store_true", help="Sleep 20ms per frame during replay")
     parser.add_argument("--json", action="store_true", help="Output machine-readable JSON")
     args = parser.parse_args()
     if args.frames is not None and args.frames < 1:
         parser.error("--frames must be positive")
+    if args.html is not None and args.replay is None:
+        parser.error("--html requires --replay")
     num_frames = args.frames or 500
 
     if args.record:
@@ -223,7 +257,9 @@ def main() -> None:
 
     if args.replay:
         try:
-            res = replay_session(args.replay, real_time=args.realtime, expected_frames=args.frames)
+            res = replay_session(
+                args.replay, real_time=args.realtime, expected_frames=args.frames, html_path=args.html
+            )
         except (OSError, ValueError) as exc:
             parser.error(str(exc))
         print(json.dumps(res, ensure_ascii=False, indent=2))

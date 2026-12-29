@@ -30,7 +30,7 @@ jobs:
           for scenario in stairs ped glass; do
             path="$RUNNER_TEMP/$scenario.jsonl"
             python -m tools.benchmark_and_replay --scenario "$scenario" --frames 500 --record "$path"
-            python -m tools.benchmark_and_replay --replay "$path" --frames 500
+            python -m tools.benchmark_and_replay --replay "$path" --frames 500 --html "$RUNNER_TEMP/$scenario.html"
           done
 
   cpp-protocol-check:

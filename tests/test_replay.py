@@ -80,6 +80,59 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual(replay.replay_session(self.path)["mismatched_frames"], 0)
         self.check_cli_failure(2, "--replay", str(self.path), "--frames", "5")
 
+    def viewer_data(self, path):
+        html = path.read_text(encoding="utf-8")
+        self.assertNotIn("__SESSION_DATA__", html)
+        self.assertIn("default-src 'none'", html)
+        payload = html.split('<script id="session" type="application/json">')[1].split("</script>")[0]
+        return json.loads(payload)
+
+    def test_viewer_tracks_all_channels_and_pulse_intervals(self):
+        output = self.path.parent / "view" / "glass.html"
+        replay.replay_session(self.path, html_path=output)
+        data = self.viewer_data(output)
+        self.assertEqual(data["scenario"], "glass")
+        self.assertEqual(data["period"], 0.02)
+        self.assertEqual(len(data["samples"]), len(self.rows))
+        for sample, row in zip(data["samples"], self.rows):
+            self.assertEqual(sample["ts"], row["ts"])
+            self.assertEqual(sample["yaw"], row["hand_yaw_deg"])
+            self.assertEqual(sample["differences"], {})
+            for key in ("mode", "tremor_mask", "rtp_9"):
+                self.assertEqual(sample[key], row["expected_" + key])
+
+    def test_viewer_on_failure_preserves_cli_status_and_escapes_data(self):
+        output = self.path.with_suffix(".html")
+        self.rows[1]["expected_mode"] = "</script><p>recorded text</p>"
+        self.rows[1]["expected_rtp_9"][3] = 17
+        self.rows[3]["expected_tremor_mask"] = 0
+        self.write_rows(self.rows)
+        stdout, _ = self.check_cli_failure(1, "--replay", str(self.path), "--html", str(output))
+        report = json.loads(stdout)
+        samples = self.viewer_data(output)["samples"]
+        indices = [i for i, sample in enumerate(samples, 1) if sample["differences"]]
+        self.assertEqual(indices, [2, 4])
+        self.assertEqual(indices[0], report["first_mismatch"]["frame"])
+        self.assertEqual(samples[1]["differences"], report["first_mismatch"]["differences"])
+        self.assertEqual(samples[1]["rtp_9"][3], 0)
+        self.assertNotIn("<p>recorded text</p>", output.read_text(encoding="utf-8"))
+
+    def test_invalid_viewer_request_leaves_files_untouched(self):
+        output = self.path.with_suffix(".html")
+        self.check_cli_failure(2, "--html", str(output))
+        self.write_rows(self.rows[:-1])
+        self.check_cli_failure(2, "--replay", str(self.path), "--html", str(output))
+        self.assertFalse(output.exists())
+        self.write_rows(self.rows)
+        other = output.with_name("previous.html")
+        other.write_bytes(b"previous viewer")
+        self.check_cli_failure(2, "--replay", str(self.path), "--html", str(other))
+        self.assertEqual(other.read_bytes(), b"previous viewer")
+        self.path.rename(output)
+        original = output.read_bytes()
+        self.check_cli_failure(2, "--replay", str(output), "--html", str(output))
+        self.assertEqual(output.read_bytes(), original)
+
     def test_invalid_count_does_not_truncate_an_existing_file(self):
         original = self.path.read_bytes()
         self.check_cli_failure(2, "--record", str(self.path), "--frames", "0")
