@@ -9,7 +9,7 @@
 - **GitHub 仓库**：`https://github.com/MTMT0111/touchworld`（分支：`main`）
 - **当前阶段**：**V1 概念全栈原型完成 → 待启动 V2（真地图 + 杖手一体 + 实机传感器 + 街头盲测）1 个月重构**
 - **本地已验证状态**（基于 `tests/run_all_tests.py` 与 `tools/benchmark_and_replay.py`）：
-  - `tests/run_all_tests.py`：**11 / 11** 项 L1–L3 测试通过（协议 20B/24B CRC8 对齐、`TrustGuard` 9 Hz 否决、扭头体素保留、2×3 等功率插值、2.0 s CPA、面包屑返航、Record3D 位姿旋转、System-2 语义定位、`CALIB` 三列校准、双向 UDP 虚拟手套+300ms 看门狗、HTTP/WS 网关、录制回放）。
+  - `tests/run_all_tests.py`：**17 / 17** 项测试通过，包含原有 11 项 L1–L3 测试和 6 项[回放与命令行回归测试](../../tests/test_replay.py)。
   - System-1 实时链路耗时（200–500 帧压测）：`total_p50_ms ≈ 0.42 ms`，`total_p99_ms ≈ 0.79–1.09 ms`（远低于 `22.0 ms` 预算）。
   - `twin_ui/index.html`：支持浏览器离线仿真核 + Python 网关实时 WS/REST 双模式、`node --check` 语法校验通过。
 - **未实地编译 / 未真机测试项**：
@@ -32,6 +32,7 @@
 ## 3. V2 重构 4 周里程碑 Checklist（供 Codex 按周领任务执行）
 
 ### Week 0（立即可做的 P0 底层修补，不依赖新硬件）
+- [x] 保留合成输入精度，逐帧校验模式、微颤掩码与 9 个 RTP 槽位。断帧、输出不符或独立压测 P99 超出预算时，命令返回非零退出码。
 - [ ] 将 9 Hz 微颤门控下沉到固件 `firmware/src/main.cpp` 本地 1 kHz 周期调制（消除上位机 50 Hz 发送周期导致的 40/60ms 拍频抖动）
 - [ ] 实现手套与上位机局域网 UDP 广播自动发现握手（消除硬编码 `192.168.4.2`）
 - [ ] 在 `.github/workflows/ci.yml` 增加 PlatformIO (`pio run`) 自动构建检查
@@ -75,4 +76,5 @@
 | 日期 | Commit / 阶段 | 完成内容 | 测试验证状态 | 下一步重点 |
 | :--- | :--- | :--- | :--- | :--- |
 | `2026-12-09` | `6a05e58` → `8199072` | 完善 V1 全栈：YAML 配置加载、体素遮挡保护、Record3D 姿态旋转、System-2 语义助手、CALIB 模式、零依赖 WS/HTTP 网关、修复 DRV2605L 无符号映射、新增虚拟手套与录制回放工具、建立 CI 与 GitHub 仓库 | 11/11 单测通过；500 帧 P99 = 1.085ms；WS/HTTP 联调通过；固件未本地编译 | 等待负责人确认 D1–D4 决策后启动 Week 0/1 改造 |
-| `2026-12-12` | *本次提交* | 新增根目录 `AGENTS.md` 与 `docs/handoff/*` 完整 Codex 交接报告包，建立持续推送查阅规范 | 文档与仓库基线校验完毕 | 交给 Codex 按 `04_CODEX_PROMPT.md` 启动 V2 迭代 |
+| `2026-12-12` | `66fc738` | 新增根目录 `AGENTS.md` 与 `docs/handoff/*` 完整 Codex 交接报告包，建立持续推送查阅规范 | 文档与仓库基线校验完毕 | 交给 Codex 按 `04_CODEX_PROMPT.md` 启动 V2 迭代 |
+| `2026-12-29` | 离线回放 | 修复精度丢失、预期字段缺失仍通过、输出差异未阻断 CI 的问题 | Windows、Python 3.12.15、NumPy 2.6.0，本地 17/17 通过。三个场景各 500 帧，差异 0 帧。独立 500 帧计算压测 P99 为 1.029 ms | 合成数据仅验证软件复现性。D1–D4 和实机验证仍待完成 |

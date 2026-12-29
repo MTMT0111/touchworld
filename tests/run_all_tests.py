@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import unittest
+from tests.test_replay import ReplayTests  # Include CLI and negative cases in this suite.
 from tests.test_touchworld_system import (
     test_2x3_equal_power_funneling_and_counterfactual_cpa_and_breadcrumbs,
     test_bidirectional_udp_virtual_glove_and_watchdog,

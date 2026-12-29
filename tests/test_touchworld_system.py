@@ -358,3 +358,4 @@ def test_record_and_replay_roundtrip():
         assert rep_info["frames_replayed"] == 40
         assert rep_info["blind_frames"] == 40
         assert rep_info["tremor_match_rate"] == 1.0
+        assert rep_info["mismatched_frames"] == 0

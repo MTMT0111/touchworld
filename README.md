@@ -1,5 +1,9 @@
 # TouchWorld（触界）：具身可交互世界模型与主动触觉导盲系统
 
+[![TouchWorld CI](https://github.com/MTMT0111/touchworld/actions/workflows/ci.yml/badge.svg)](https://github.com/MTMT0111/touchworld/actions/workflows/ci.yml) · [无需硬件，复现三个合成场景](#42-运行全套自动化测试与压测) · [回放测试](tests/test_replay.py)
+
+**当前为仿真原型。** 可以离线检查台阶、行人横穿和玻璃门场景中的触觉输出。尚未验证实机表现或真实出行效果。
+
 面向视障者前瞻出行（白杖探底前 0.8–3.0 m 决策真空）的软硬件全栈工程仓库，集成 **ESP32-S3 双硬件 I2C + 2×3 LRA 闭环触觉手套固件**、**Python 双尺度持久空间世界核（`WorldCore`）**、**一票否决反幻觉守护层（`TrustGuard`）**、**System-2 十字语义问答与 30 秒自适应校准引擎** 与 **数字孪生实时联调台（`TwinUI`）**。
 
 ---
@@ -70,15 +74,19 @@ pip install numpy
 
 ```bash
 # 1. 运行全套 L1-L3 系统单元测试
-PYTHONPATH=. python -m unittest tests/run_all_tests.py -v
+python -m unittest tests/run_all_tests.py -v
 
 # 2. 运行 500 帧快通路 System-1 时延基准压测
-PYTHONPATH=. python tools/benchmark_and_replay.py --frames 500
+python -m tools.benchmark_and_replay --frames 500
 
-# 3. 录制与离线回放工况轨迹
-PYTHONPATH=. python tools/benchmark_and_replay.py --scenario glass --frames 60 --record /tmp/glass.jsonl
-PYTHONPATH=. python tools/benchmark_and_replay.py --replay /tmp/glass.jsonl
+# 3. 录制并回放玻璃门场景。换成 stairs 或 ped 可测试台阶或行人横穿
+python -m tools.benchmark_and_replay --scenario glass --frames 60 --record glass.jsonl
+python -m tools.benchmark_and_replay --replay glass.jsonl --frames 60
 ```
+
+回放逐帧比对交互模式、微颤掩码和 9 个 RTP 槽位。成功时 `mismatched_frames` 为 0。输出有差异时，`first_mismatch` 给出首个异常帧（从 1 开始）、时间和差异，退出码为 1。独立压测的计算耗时 P99 达到或超过 22 ms 也返回 1。
+
+工具要求同一场景从 0 秒起每 20 ms 记录一帧。缺少预期值、时间断帧或总帧数不符会返回 2。新文件首行包含总帧数，旧文件可用 `--frames` 检查尾部截断。旧版录制时对时间和手部角度做过舍入，可能导致波形差异。CI 对每个场景录制并回放 500 帧，检查同版软件的复现性。
 
 ### 4.3 启动数字孪生网关与虚拟 ESP32-S3 手套联调
 

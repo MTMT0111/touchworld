@@ -27,8 +27,11 @@ jobs:
           PYTHONPATH: .
         run: |
           python tools/benchmark_and_replay.py --frames 500
-          python tools/benchmark_and_replay.py --scenario glass --frames 60 --record /tmp/glass.jsonl
-          python tools/benchmark_and_replay.py --replay /tmp/glass.jsonl
+          for scenario in stairs ped glass; do
+            path="$RUNNER_TEMP/$scenario.jsonl"
+            python -m tools.benchmark_and_replay --scenario "$scenario" --frames 500 --record "$path"
+            python -m tools.benchmark_and_replay --replay "$path" --frames 500
+          done
 
   cpp-protocol-check:
     runs-on: ubuntu-latest
